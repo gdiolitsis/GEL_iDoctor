@@ -27,6 +27,16 @@ public final class Lab14DischargeTrace {
     private int currentSamples = 0;
     private boolean chargingObserved = false;
     private boolean counterUnstable = false;
+    private boolean counterGap;
+
+    // A stress run with a usable charge level cannot start with a 1 mAh counter.
+    static boolean isPlausibleStressCharge(long chargeUah) {
+        return chargeUah >= 100_000L && chargeUah < 100_000_000L;
+    }
+
+    static long stressChargeMah(long chargeUah) {
+        return isPlausibleStressCharge(chargeUah) ? chargeUah / 1000L : -1L;
+    }
 
     /** Used by the fast UI refresh loop; at most one sensor poll per second. */
     public synchronized boolean shouldSample(long nowMs) {
@@ -50,7 +60,7 @@ public final class Lab14DischargeTrace {
             if (lastChargeMs >= 0) {
                 long dt = nowMs - lastChargeMs;
                 if (dt > 0 && dt <= MAX_GAP_MS) {
-                    counterCoveredMs += dt;
+                    if (!counterGap) counterCoveredMs += dt;
                     // More than 5 mAh increase while unplugged: unstable counter.
                     if (chargeMah > lastChargeMah + 5L) counterUnstable = true;
                     // A 100 mAh step in <= 2.5s is a discontinuity, not discharge.
@@ -64,8 +74,9 @@ public final class Lab14DischargeTrace {
             lastChargeMs = nowMs;
             lastChargeMah = chargeMah;
             counterSamples++;
+            counterGap = false;
         } else {
-            lastChargeMs = -1L; // break the coverage interval on missing data
+            counterGap = true;
         }
 
         float absCurrent = Math.abs(currentMa);
