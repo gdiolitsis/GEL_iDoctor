@@ -13,6 +13,9 @@ import android.text.InputFilter;
 import android.text.InputType;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.Window;
+import android.view.WindowManager;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
@@ -167,6 +170,7 @@ final class ServiceReportForm {
                 gr ? "Υπογραφή πελάτη (προαιρετική)" : "Customer signature (optional)",
                 customerSignature, gr);
         ScrollView scroll = new ScrollView(context);
+        scroll.setFillViewport(true);
         scroll.addView(form);
 
         AlertDialog dialog = new AlertDialog.Builder(context)
@@ -175,6 +179,10 @@ final class ServiceReportForm {
                 .setNegativeButton(gr ? "Πίσω" : "Back", null)
                 .setPositiveButton(gr ? "Συνέχεια" : "Continue", null)
                 .create();
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        }
         dialog.show();
         form.requestFocus();
         captureEditor = () -> {
@@ -279,8 +287,13 @@ final class ServiceReportForm {
                     marked = true;
                     break;
                 case MotionEvent.ACTION_MOVE:
+                    strokes.drawLine(lastX, lastY, x, y, pen);
+                    break;
                 case MotionEvent.ACTION_UP:
                     strokes.drawLine(lastX, lastY, x, y, pen);
+                    // Resize after the stroke so the pad does not move while drawing.
+                    InputMethodManager keyboard = getContext().getSystemService(InputMethodManager.class);
+                    if (keyboard != null) keyboard.hideSoftInputFromWindow(getWindowToken(), 0);
                     break;
                 case MotionEvent.ACTION_CANCEL:
                     return true;
