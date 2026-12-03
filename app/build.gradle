@@ -31,8 +31,8 @@ android {
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         // v57 upgrades the v56 APK and AAB (code 82).
         // Version overrides remain available to CI if a later code is needed.
-        versionCode = (project.findProperty('gelQaVersionCode') ?: '84').toString().toInteger()
-        versionName = (project.findProperty('gelQaVersionName') ?: '5.8').toString()
+        versionCode = (project.findProperty('gelQaVersionCode') ?: '85').toString().toInteger()
+        versionName = (project.findProperty('gelQaVersionName') ?: '5.9').toString()
 
 // ✅ SINGLE SOURCE OF ABI TRUTH
         ndk {

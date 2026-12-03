@@ -128,6 +128,7 @@ final class ServiceReportForm {
     AlertDialog openEditor(Context context, boolean gr, Runnable onContinue) {
         LinearLayout form = new LinearLayout(context);
         form.setOrientation(LinearLayout.VERTICAL);
+        form.setBackgroundColor(Color.WHITE);
         form.setPadding(dp(context, 20), 0, dp(context, 20), dp(context, 12));
         form.setFocusableInTouchMode(true);
         form.setDescendantFocusability(LinearLayout.FOCUS_BEFORE_DESCENDANTS);
@@ -212,6 +213,7 @@ final class ServiceReportForm {
             entry.setMaxLines(6);
         }
         entry.setFilters(new InputFilter[]{new InputFilter.LengthFilter(field.multiline ? 1500 : 120)});
+        entry.setTextColor(Color.BLACK);
         entry.setText(text(field));
         entries[field.ordinal()] = entry;
         form.addView(entry, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
