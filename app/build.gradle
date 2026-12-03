@@ -29,10 +29,10 @@ android {
         minSdk = 26
         targetSdk = 36
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
-        // v56 upgrades the v55 APK and AAB (code 81).
+        // v57 upgrades the v56 APK and AAB (code 82).
         // Version overrides remain available to CI if a later code is needed.
-        versionCode = (project.findProperty('gelQaVersionCode') ?: '82').toString().toInteger()
-        versionName = (project.findProperty('gelQaVersionName') ?: '5.6').toString()
+        versionCode = (project.findProperty('gelQaVersionCode') ?: '83').toString().toInteger()
+        versionName = (project.findProperty('gelQaVersionName') ?: '5.7').toString()
 
 // ✅ SINGLE SOURCE OF ABI TRUTH
         ndk {
