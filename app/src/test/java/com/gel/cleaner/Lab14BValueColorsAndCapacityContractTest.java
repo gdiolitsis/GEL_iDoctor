@@ -23,7 +23,8 @@ public final class Lab14BValueColorsAndCapacityContractTest {
     }
     @Test public void batteryReferenceMathIsNotReplacedOrUnified() throws Exception {
         String s = source();
-        assertTrue(s.contains("(long) (start.chargeNowMah / percent)"));
+        assertTrue(s.contains("startMah = Lab14DischargeTrace.stressChargeMah(lab14ASampler.startRawUah);"));
+        assertTrue(s.contains("(long) (startMah / percent)"));
         assertTrue(s.contains("(long) (snap0.chargeNowMah / (pct / 100.0f))"));
         assertFalse(s.contains("lab14CommonReferenceCapacityMah"));
         assertTrue(s.contains("logLabelOkValue(gr ? \"Χωρητικότητα αναφοράς (14B/Γ)\""));
