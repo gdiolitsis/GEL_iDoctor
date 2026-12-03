@@ -399,7 +399,7 @@ private boolean gr;
 private long startMah;
 // Each 14A, 14B and 14Γ run gets its own timed discharge evidence.
 private volatile Lab14DischargeTrace lab14ATrace;
-private volatile long lab14ATraceStartMs = -1L;
+private volatile Lab14BatterySampler lab14ASampler;
 private volatile Lab14DischargeTrace lab14DurationTrace;
 private long baselineFullMah;
 private volatile boolean lab14HasReportedCapacity;
@@ -14098,13 +14098,6 @@ if (!isLab14BMode && lab14OptimalThreads <= 0) {
         return;
     }
 
-    if (start.chargeNowMah <= 0) {
-        logLabelValue(gr ? "Μετρητής φόρτισης" : "Charge counter",
-                gr ? "Μη διαθέσιμος — δεν πραγματοποιείται η παρούσα δοκιμή"
-                   : "Unavailable — this test cannot proceed");
-        return;
-    }
-
     if (Float.isNaN(start.batteryTempC)) {
         logWarn(gr
                 ? "Μη διαθέσιμη θερμοκρασία μπαταρίας"
@@ -14112,11 +14105,10 @@ if (!isLab14BMode && lab14OptimalThreads <= 0) {
     }
 
     // 🔴 BASE VALUES
-    startMah = start.chargeNowMah;
+    if (lab14ASampler != null) lab14ASampler.close();
     lab14ATrace = new Lab14DischargeTrace();
-    lab14ATraceStartMs = SystemClock.elapsedRealtime();
-    lab14ATrace.addSample(lab14ATraceStartMs,
-            start.chargeNowMah, start.currentMa, start.charging);
+    lab14ASampler = new Lab14BatterySampler(this, lab14ATrace);
+    startMah = Lab14DischargeTrace.stressChargeMah(lab14ASampler.startRawUah);
     cycles = start.cycleCount;
 
     Float tStart0 = idoctor.getBatteryTempUnified();
@@ -14133,21 +14125,21 @@ if (!isLab14BMode && lab14OptimalThreads <= 0) {
     // 🔴 BASELINE CAPACITY
     // --------------------------------------------------
     baselineFullMah = -1;
-    lab14HasReportedCapacity = start.chargeFullMah > 0 || start.chargeDesignMah > 0;
+    lab14HasReportedCapacity = start.chargeFullMah >= 100 || start.chargeDesignMah >= 100;
 
-    if (start.chargeFullMah > 0) {
+    if (start.chargeFullMah >= 100) {
         baselineFullMah = start.chargeFullMah;
 
-    } else if (start.chargeDesignMah > 0) {
+    } else if (start.chargeDesignMah >= 100) {
         baselineFullMah = start.chargeDesignMah;
 
-    } else if (start.chargeNowMah > 0 && batteryPercent > 5) {
+    } else if (startMah > 0 && batteryPercent > 5) {
 
         float percent = batteryPercent / 100.0f;
 
         if (percent > 0.01f) {
             baselineFullMah =
-                    (long) (start.chargeNowMah / percent);
+                    (long) (startMah / percent);
         }
     }
 
@@ -14219,28 +14211,29 @@ logLabelOkValue(
         "Fast phase + adaptive load + CPU/GPU + memory + bandwidth + vibration + video"
 );
 
+String initialCharge = startMah > 0 ? startMah + " mAh" : (gr ? "Μ/Δ" : "N/A");
 if (!Float.isNaN(tempStart)) {
     logLabelOkValue(
             gr ? "Αρχικές συνθήκες" : "Start conditions",
             String.format(Locale.US,
-                    gr ? "φόρτιση=%d mAh, ποσοστό=%d%%, θερμοκρασία=%.1f°C"
-                       : "charge=%d mAh, level=%d%%, temperature=%.1f°C",
-                    startMah, Math.max(0, batteryPercent), tempStart));
+                    gr ? "φόρτιση=%s, ποσοστό=%d%%, θερμοκρασία=%.1f°C"
+                       : "charge=%s, level=%d%%, temperature=%.1f°C",
+                    initialCharge, Math.max(0, batteryPercent), tempStart));
 } else {
     logLabelOkValue(
             gr ? "Αρχικές συνθήκες" : "Start conditions",
             String.format(Locale.US,
-                    gr ? "φόρτιση=%d mAh, ποσοστό=%d%%"
-                       : "charge=%d mAh, level=%d%%",
-                    startMah, Math.max(0, batteryPercent)));
+                    gr ? "φόρτιση=%s, ποσοστό=%d%%"
+                       : "charge=%s, level=%d%%",
+                    initialCharge, Math.max(0, batteryPercent)));
 }
 
 if (baselineFullMah > 0) {
-    if (start.chargeFullMah > 0) {
+    if (start.chargeFullMah >= 100) {
         logLabelOkValue(gr ? "Χωρητικότητα πλήρους φόρτισης (Android)" : "Full-charge capacity (Android)",
                 baselineFullMah + (gr ? " mAh — αναφορά συστήματος, όχι μέτρηση SoH"
                                        : " mAh — reported by Android, not measured SoH"));
-    } else if (start.chargeDesignMah > 0) {
+    } else if (start.chargeDesignMah >= 100) {
         logLabelOkValue(gr ? "Ονομαστική χωρητικότητα σχεδίασης" : "Reported design capacity",
                 baselineFullMah + (gr ? " mAh — ονομαστική τιμή, όχι σημερινή υγεία"
                                        : " mAh — nominal value, not current health"));
@@ -15662,6 +15655,7 @@ private boolean isChargingNowSafe() {
 // LAB 14 — HARD STOP ALL STRESS (FINAL — ALWAYS CLEAN)
 // ============================================================
 private void lab14StopAllStress() {
+    if (lab14ASampler != null) lab14ASampler.close();
 
     // 🔴 ALWAYS STOP (no guard)
     lab14Running = false;
@@ -15961,7 +15955,7 @@ if (lab14Cancelled) {
 iDoctorEngine.BatterySnapshot snapEnd =
         idoctor.readBatterySnapshotLab();
 
-if (snapEnd == null || snapEnd.chargeNowMah <= 0) {
+if (snapEnd == null) {
 
     logError(gr
             ? "Αποτυχία τελικής ανάγνωσης μπαταρίας."
@@ -16295,13 +16289,10 @@ if (invalidStructure) {
 // ----------------------------------------------------
 
 // 🔴 END CHARGE (PRIMARY)
-final long endMah = snapEnd.chargeNowMah;
-// Include warm-up AND main load, from the actual first to last test observation.
-final long lab14ATraceEndMs = SystemClock.elapsedRealtime();
-if (lab14ATrace != null) {
-    lab14ATrace.addSample(lab14ATraceEndMs,
-            snapEnd.chargeNowMah, snapEnd.currentMa, snapEnd.charging);
-}
+final Lab14BatterySampler sampler = lab14ASampler;
+if (sampler != null) sampler.finish();
+final long endMah = sampler == null ? -1
+        : Lab14DischargeTrace.stressChargeMah(sampler.endRawUah);
 
 // 🔴 PRIMARY DRAIN (MOST RELIABLE)
 long directDrainMah = -1;
@@ -16484,9 +16475,8 @@ if (samplingValid && lab14DeltaMah > 0 && dtMs > 0) {
 // unrelated rates or certify a run from sparse / contradictory samples.
 // The main-stress clock (t0) is reset after the 45-second warm-up.
 // Never compare a whole-run trace against only that shorter interval.
-long lab14ATraceTotalMs = lab14ATraceStartMs >= 0
-        && lab14ATraceEndMs > lab14ATraceStartMs
-        ? lab14ATraceEndMs - lab14ATraceStartMs : 0L;
+long lab14ATraceTotalMs = sampler != null && sampler.endMs > sampler.startMs
+        ? sampler.endMs - sampler.startMs : 0L;
 Lab14DischargeTrace.Result trace14A = lab14ATrace == null
         ? Lab14DischargeTrace.Result.unavailable("NO_SESSION")
         : lab14ATrace.evaluate(lab14ATraceTotalMs);
@@ -16500,20 +16490,35 @@ if (bestRate > 0d && bestRate <= 20000d) {
     drainMah = 0;
     validDrain = false;
 }
-// Log the real start/end fuel-gauge readings, never an invented full capacity.
-logLabelOkValue(gr ? "Φόρτιση 14A (έναρξη / λήξη)" : "14A charge (start / end)",
-        startMah + " / " + endMah + " mAh");
-if (!trace14A.valid) {
+// Keep unavailable counters separate from voltage and temperature evidence.
+String unavailable = gr ? "Μ/Δ" : "N/A";
+String startCharge = startMah > 0 ? startMah + " mAh" : unavailable;
+String endCharge = endMah > 0 ? endMah + " mAh" : unavailable;
+logLabelValue(gr ? "Φόρτιση 14A (έναρξη / λήξη)" : "14A charge (start / end)",
+        startCharge + " / " + endCharge);
+if (sampler != null) {
+    logLabelInfoValue(gr ? "Πηγή μετρητή 14Α" : "14A charge counter source",
+            sampler.counterSource + " — "
+                    + (sampler.startRawUah > 0 ? sampler.startRawUah + " μAh" : unavailable)
+                    + " / " + (sampler.endRawUah > 0 ? sampler.endRawUah + " μAh" : unavailable));
+}
+logLabelInfoValue(gr ? "Κάλυψη δειγμάτων ρεύματος 14Α" : "14A current sample coverage",
+        String.format(Locale.US, "%.0f%%", trace14A.currentCoveragePct));
+if (!validDrain) {
     logLabelValue(gr ? "Κατανάλωση 14A" : "14A consumption",
-            (gr ? "Μ/Δ — μη έγκυρη διαφορά αρχής–τέλους (" : "N/A — unverified start/end evidence (")
-                    + trace14A.reason + ")");
+            gr ? "Δεν υπολογίστηκε αξιόπιστα" : "Could not be measured reliably");
+    logInfo(gr ? "Η τάση και η θερμοκρασία αναφέρονται χωριστά, όπου υπάρχουν μετρήσεις."
+               : "Available voltage and temperature readings are reported separately.");
+    if (!trace14A.valid) {
+        logLabelInfoValue(gr ? "Αιτία μη διαθέσιμης κατανάλωσης" : "Discharge unavailable reason",
+                trace14A.reason);
+    }
 } else {
-    logLabelOkValue(gr ? "Μετρημένη κατανάλωση 14A" : "14A measured discharge",
+    boolean fromCurrent = "CURRENT_INTEGRATION".equals(trace14A.source);
+    logLabelOkValue(fromCurrent
+                    ? (gr ? "Εκτιμώμενη κατανάλωση 14Α από ρεύμα" : "14A discharge estimated from current")
+                    : (gr ? "Μετρημένη κατανάλωση 14A" : "14A measured discharge"),
             drainMah + " mAh");
-    logInfo(gr ? ("Πηγή 14A: " + trace14A.source
-                    + " — τα ενδιάμεσα δείγματα ελέγχουν την αξιοπιστία, δεν απαιτούνται για την τελική διαφορά.")
-               : ("14A source: " + trace14A.source
-                    + " — intermediate samples validate the counter; not required for endpoint delta."));
     if ("COUNTER_CURRENT_DISAGREEMENT".equals(trace14A.reason)) {
         logWarn(gr ? "Ασυμφωνία στιγμιαίου ρεύματος και μετρητή mAh — η κατανάλωση βασίζεται στις ενδείξεις αρχής–τέλους."
                    : "Current sensor differs from charge counter — reported discharge uses measured start/end charge.");
@@ -18066,10 +18071,6 @@ iDoctorEngine.BatterySnapshot snapNow =
         iDoctorEngine.get(ManualTestsActivity.this)
                 .readBatterySnapshotLab();
 
-if (snapNow != null && lab14ATrace != null) {
-    lab14ATrace.addSample(SystemClock.elapsedRealtime(),
-            snapNow.chargeNowMah, snapNow.currentMa, snapNow.charging);
-}
 
 if (snapNow != null &&
     snapNow.chargeNowMah > 0 &&
@@ -18451,6 +18452,7 @@ private void startLab14ProgressLoop() {
             if (elapsed >= durationSec) {
 
                 ui.removeCallbacks(this);
+                if (lab14ASampler != null) lab14ASampler.finish();
                 lab14Running = false;
 
                 try { lab14StopAllStress(); } catch (Throwable ignore) {}
@@ -18511,10 +18513,6 @@ try {
             iDoctorEngine.get(ManualTestsActivity.this)
                     .readBatterySnapshotLab();
 
-if (snapNow != null && lab14ATrace != null) {
-    lab14ATrace.addSample(SystemClock.elapsedRealtime(),
-            snapNow.chargeNowMah, snapNow.currentMa, snapNow.charging);
-}
 
     if (snapNow != null &&
         snapNow.chargeNowMah > 0 &&
@@ -20641,6 +20639,7 @@ if (!Float.isNaN(load2)) {
 // 🔴 STOP ALL STRESS (SAFE FINAL)
 // =====================================================
 private void stopAllStressSafe() {
+    if (lab14ASampler != null) lab14ASampler.close();
 
     // 🔴 STOP FLAG FIRST (CRITICAL)
     lab14Running = false;

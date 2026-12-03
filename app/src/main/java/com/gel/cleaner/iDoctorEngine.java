@@ -373,7 +373,7 @@ private void saveModelCapacity(long v) {
 
         // Standard power_supply charge_now is µAh. energy_now is µWh,
         // NOT charge; never silently mix energy and charge units.
-        long rawNow = readSysLongSafe(
+        long rawNow = readSysLongRootAware(
                 "/sys/class/power_supply/battery/charge_now"
         );
         long nowMah = normalizeMah(rawNow);
@@ -386,7 +386,7 @@ private void saveModelCapacity(long v) {
 
     if (bi.chargeFullMah <= 0) {
 
-        long rawFull = readSysLongSafe(
+        long rawFull = readSysLongRootAware(
                 "/sys/class/power_supply/battery/charge_full"
         );
         long fullMah = normalizeMah(rawFull);
@@ -550,9 +550,9 @@ private void readBatterySnapshotFromLockedOem(BatterySnapshot bi) {
     }
 
     try {
-        long fullRaw = readSysLongSafe(node + "/charge_full");
-        long nowRaw = readSysLongSafe(node + "/charge_now");
-        long designRaw = readSysLongSafe(node + "/charge_full_design");
+        long fullRaw = readSysLongRootAware(node + "/charge_full");
+        long nowRaw = readSysLongRootAware(node + "/charge_now");
+        long designRaw = readSysLongRootAware(node + "/charge_full_design");
         long currentRaw = readSysLongSafe(node + "/current_now");
         long voltageRaw = readSysLongSafe(node + "/voltage_now");
         long tempRaw = readSysLongSafe(node + "/temp");
@@ -2932,7 +2932,7 @@ private long readBatteryValueMulti(String[] paths) {
         if (p == null)
             continue;
 
-        long v = readSysLongSafe(p);
+        long v = readSysLongRootAware(p);
 
         if (v > 0)
             return v;

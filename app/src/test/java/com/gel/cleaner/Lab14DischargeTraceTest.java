@@ -5,6 +5,33 @@ import static org.junit.Assert.*;
 
 /** Complete-time coverage and consistency rules for Lab14A/B/Gamma. */
 public final class Lab14DischargeTraceTest {
+    @Test public void rawChargeIsConvertedOnceAndOneMilliampHourIsRejected() {
+        assertEquals(1800L, Lab14DischargeTrace.stressChargeMah(1_800_000L));
+        assertEquals(-1L, Lab14DischargeTrace.stressChargeMah(1800L));
+        assertEquals(-1L, Lab14DischargeTrace.stressChargeMah(Long.MIN_VALUE));
+    }
+
+    @Test public void frozenCounterFallsBackOnlyWithContinuousMeasuredCurrent() {
+        Lab14DischargeTrace reliable = new Lab14DischargeTrace();
+        Lab14DischargeTrace sparse = new Lab14DischargeTrace();
+        for (int i = 0; i <= 60; i++) {
+            reliable.addSample(i * 1000L, 1800, -900f, false);
+            sparse.addSample(i * 1000L, 1800, i < 20 ? -900f : Float.NaN, false);
+        }
+        assertEquals("CURRENT_INTEGRATION", reliable.evaluate(60_000L).source);
+        assertEquals(900d, reliable.evaluate(60_000L).rateMahPerHour, 0.01d);
+        assertFalse(sparse.evaluate(60_000L).valid);
+    }
+
+    @Test public void unavailableFinalSampleDoesNotEraseNearEndCounterReading() {
+        Lab14DischargeTrace trace = new Lab14DischargeTrace();
+        trace.addSample(0, 1800, Float.NaN, false);
+        trace.addSample(59_000, 1785, Float.NaN, false);
+        trace.addSample(60_000, -1, Float.NaN, false);
+        assertEquals("CHARGE_COUNTER", trace.evaluate(60_000L).source);
+        assertEquals(0d, trace.evaluate(60_000L).counterCoveragePct, 0.01d);
+    }
+
     @Test public void fullFiveMinutesProducesMeasuredRate() {
         Lab14DischargeTrace t = new Lab14DischargeTrace();
         for (int i = 0; i <= 300; i++)
