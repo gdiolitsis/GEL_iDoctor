@@ -23,7 +23,12 @@ public final class ServiceReportExportContractTest {
         assertTrue(t.contains("btnTxt.setOnClickListener(v -> beginReportExport())"));
         assertFalse(t.contains("btnHtml"));
         assertFalse(t.contains("exportHtmlPdf"));
-        assertTrue(t.contains("Uri uri = savePdfToDownloads(pdfName, bos.toByteArray());"));
+        assertTrue(t.contains("showReportPdfPreview(bos.toByteArray(), identity);"));
+        int saveButton = t.indexOf("dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener",
+                t.indexOf("private void showReportPdfPreview("));
+        int save = t.indexOf("uri = savePdfToDownloads(pdfName, data);", saveButton);
+        int credit = t.indexOf("consumeSingleReportCreditIfNeeded();", save);
+        assertTrue(saveButton >= 0 && save > saveButton && credit > save);
         assertTrue(t.contains("presentPdf(uri);"));
         assertTrue(t.contains("new ActivityResultContracts.OpenDocument()"));
         assertTrue(t.contains("if (uri != null) sharePdf(uri);"));
