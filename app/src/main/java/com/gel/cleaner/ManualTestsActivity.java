@@ -20893,7 +20893,10 @@ private void showLab14ConditionCheck(Runnable startAction) {
     int percent = (int) getCurrentBatteryPercent();
     float tempC = getBatteryTemperature();
     boolean chargingNow = isDeviceCharging();
-    float cpuTemp = readCpuTempSafe();
+    // Some devices do not expose a CPU thermal sensor. The helper returns
+    // a nullable Float; never auto-unbox null into a primitive float.
+    Float cpuTempReading = readCpuTempSafe();
+    float cpuTemp = cpuTempReading != null ? cpuTempReading : Float.NaN;
 
     boolean badBat = percent < 30 || percent > 90;
     boolean badCpu = !Float.isNaN(cpuTemp) && cpuTemp >= 60f;
@@ -20978,10 +20981,16 @@ private void showLab14ConditionCheck(Runnable startAction) {
                 : "• High battery temperature\n");
     }
 
+    if (Float.isNaN(cpuTemp)) {
+        warn.append(gr
+                ? "• Θερμοκρασία CPU: μη διαθέσιμη μέτρηση\n"
+                : "• CPU temperature: measurement unavailable\n");
+    }
+
     if (!hasWarn) {
         warn.append(gr
-                ? "Οι συνθήκες είναι κατάλληλες"
-                : "Conditions are OK");
+                ? "Οι διαθέσιμες συνθήκες είναι κατάλληλες"
+                : "Available conditions are OK");
     }
 
     TextView warnView = new TextView(this);
