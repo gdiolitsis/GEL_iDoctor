@@ -1,0 +1,53 @@
+name: One-time four Gifted PRO grants
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/one-time-gifted-pro-20261207.yml
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  grant:
+    runs-on: ubuntu-latest
+    environment: firebase-production
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/172626247066/locations/global/workloadIdentityPools/gel-github-actions/providers/github-oidc
+          service_account: gel-gifted-pro-admin@gel-idoctor.iam.gserviceaccount.com
+          project_id: gel-idoctor
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+      - run: npm ci --ignore-scripts
+        working-directory: functions
+      - name: Grant and verify exactly four permanent gifts
+        working-directory: functions
+        env:
+          GIFT_KEYS: '56b859551e599319bfcc621803786098884e4b6177cd1bd9c7236648ef48a41b,0be59361500600ed3fd9302acb0a37ba2d9decd46479f33b94db6f70e8061fc1,d5d340766f617d7d787d5219e443ccc25d84c478ef6bd0d92f9dacfd011def7b,257f89381d3a921a7497572381c4037798a2640718e03c213c7d6982599d4d16'
+        run: |
+          node - <<'NODE'
+          const {initializeApp, applicationDefault} = require('firebase-admin/app');
+          const {getFirestore, FieldValue} = require('firebase-admin/firestore');
+          (async () => {
+            const keys = process.env.GIFT_KEYS.split(',');
+            if (keys.length !== 4 || new Set(keys).size !== 4 ||
+                !keys.every(k => /^[a-f0-9]{64}$/.test(k))) throw Error('Invalid recipients');
+            initializeApp({credential: applicationDefault(), projectId: 'gel-idoctor'});
+            const db = getFirestore(), batch = db.batch();
+            for (const key of keys) batch.set(db.collection('pro_gift_accounts').doc(key),
+              {enabled: true, expiresAt: null, updatedAt: FieldValue.serverTimestamp()}, {merge: true});
+            await batch.commit();
+            const docs = await db.getAll(...keys.map(k => db.collection('pro_gift_accounts').doc(k)));
+            if (!docs.every(d => d.exists && d.data().enabled === true && !d.data().expiresAt))
+              throw Error('Firestore verification failed');
+            console.log('SUCCESS: four permanent Gifted PRO grants verified.');
+          })().catch(e => { console.error(e.message); process.exitCode = 1; });
+          NODE
