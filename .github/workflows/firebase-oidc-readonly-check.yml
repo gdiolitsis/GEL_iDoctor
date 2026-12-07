@@ -1,0 +1,30 @@
+name: Firebase OIDC connection check (read-only)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  verify-google-cloud:
+    runs-on: ubuntu-latest
+    environment: firebase-production
+    timeout-minutes: 10
+    steps:
+      - name: Authenticate to Google Cloud using GitHub OIDC
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/172626247066/locations/global/workloadIdentityPools/gel-github-actions/providers/github-oidc
+          service_account: gel-gifted-pro-admin@gel-idoctor.iam.gserviceaccount.com
+          project_id: gel-idoctor
+          token_format: access_token
+      - name: Install Google Cloud CLI
+        uses: google-github-actions/setup-gcloud@v2
+      - name: Verify project access without changing data
+        run: |
+          set -euo pipefail
+          test "$(gcloud config get-value project)" = "gel-idoctor"
+          gcloud projects describe gel-idoctor --format='value(projectId)'
+          echo 'OIDC authentication and read-only project check passed.'
