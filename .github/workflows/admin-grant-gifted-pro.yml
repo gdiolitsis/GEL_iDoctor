@@ -66,16 +66,4 @@ jobs:
           GIFT_EMAIL_3: ${{ inputs.email_3 }}
           GIFT_EMAIL_4: ${{ inputs.email_4 }}
         run: |
-          node - <<'NODE'
-          const {spawnSync} = require('node:child_process');
-          const {giftKey} = require('./pro-policy');
-          const emails = [1,2,3,4].map(n => process.env['GIFT_EMAIL_'+n]?.trim().toLowerCase());
-          if (emails.some(e => !e)) throw new Error('All four emails are required');
-          const keys = emails.map(giftKey);
-          if (new Set(keys).size !== 4) throw new Error('Duplicate recipient');
-          for (const email of emails) {
-            const result = spawnSync(process.execPath, ['manage-pro-gift.js','grant',email], {stdio:'inherit'});
-            if (result.status !== 0) throw new Error('Gift admin grant failed');
-          }
-          console.log('Four grant commands completed. Verify Google sign-in for each recipient.');
-          NODE
+          node grant-pro-gifts-batch.js
