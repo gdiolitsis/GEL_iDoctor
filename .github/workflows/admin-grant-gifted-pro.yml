@@ -1,0 +1,69 @@
+name: Admin — Grant Gifted PRO (manual, OIDC)
+run-name: Grant Gifted PRO (admin approved)
+
+on:
+  workflow_dispatch:
+    inputs:
+      email_1:
+        description: 'First verified Google email'
+        required: true
+        type: string
+      email_2:
+        description: 'Second verified Google email'
+        required: true
+        type: string
+      email_3:
+        description: 'Third verified Google email'
+        required: true
+        type: string
+      email_4:
+        description: 'Fourth verified Google email'
+        required: true
+        type: string
+      confirmation:
+        description: 'Type GRANT_FOUR_GIFTS to authorize four permanent gifts'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: firebase-gift-admin
+  cancel-in-progress: false
+
+jobs:
+  grant:
+    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'GRANT_FOUR_GIFTS'
+    runs-on: ubuntu-latest
+    environment: firebase-production
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Authenticate to Google Cloud using short-lived OIDC credentials
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.FIREBASE_WIF_PROVIDER }}
+          service_account: ${{ vars.FIREBASE_GIFT_ADMIN_SA }}
+          project_id: gel-idoctor
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+      - name: Install locked admin dependencies
+        working-directory: functions
+        run: npm ci --ignore-scripts
+      - name: Grant exactly four permanent Gifted PRO accounts
+        working-directory: functions
+        env:
+          GIFT_EMAIL_1: ${{ inputs.email_1 }}
+          GIFT_EMAIL_2: ${{ inputs.email_2 }}
+          GIFT_EMAIL_3: ${{ inputs.email_3 }}
+          GIFT_EMAIL_4: ${{ inputs.email_4 }}
+        run: |
+          node grant-pro-gifts-batch.js
