@@ -46,8 +46,8 @@ jobs:
       - name: Authenticate to Google Cloud using short-lived OIDC credentials
         uses: google-github-actions/auth@v2
         with:
-          workload_identity_provider: ${{ vars.FIREBASE_WIF_PROVIDER }}
-          service_account: ${{ vars.FIREBASE_GIFT_ADMIN_SA }}
+          workload_identity_provider: projects/172626247066/locations/global/workloadIdentityPools/gel-github-actions/providers/github-oidc
+          service_account: gel-gifted-pro-admin@gel-idoctor.iam.gserviceaccount.com
           project_id: gel-idoctor
       - name: Set up Node
         uses: actions/setup-node@v4
