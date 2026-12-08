@@ -18,6 +18,8 @@ public final class Lab14HumanVerdictTest {
         assertTrue(d.message.contains("εφόσον"));
         assertTrue(d.message.contains("όχι απαίτηση αυτού του τεστ"));
         assertTrue(d.message.contains("ενδείξεις φυσιολογικής φθοράς"));
+        assertFalse("Routine wear must not prompt a second test", d.message.contains("Επανάλαβε"));
+        assertFalse("Routine wear must not prompt a second test", d.message.contains("ξανακάν"));
     }
 
     @Test public void severeSagNeverGetsGreenReassurance() {
