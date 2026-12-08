@@ -14429,8 +14429,12 @@ android.util.Log.i("GEL_LAB14A", "STRESS_UI_STARTED: Lab14A session initialized"
 // or immediate safety verdict.
 private String lab14DisplayStressClass(String internalLabel, boolean gr) {
     if ("Critical".equals(internalLabel)) {
-        return gr ? "Αυξημένη πτώση τάσης — επανέλεγχος"
-                  : "Elevated voltage sag — retest";
+        return gr ? "Αυξημένη πτώση τάσης — χρειάζεται διερεύνηση"
+                  : "Elevated voltage drop — further assessment needed";
+    }
+    if ("Weak".equals(internalLabel)) {
+        return gr ? "Ενδείξεις φυσιολογικής φθοράς"
+                  : "Signs consistent with normal wear";
     }
     return internalLabel == null ? "Unknown" : internalLabel;
 }
@@ -15082,8 +15086,8 @@ if (lab14_systemLimited[0]) {
 } else if ("Weak".equals(labelSafe)) {
 
     recommendation = gr
-            ? "Στη συγκεκριμένη δοκιμή μετρήθηκε αυξημένη πτώση τάσης. Επαναλάβετε σε συγκρίσιμες συνθήκες πριν συναχθεί συμπέρασμα για φθορά. Δεν τεκμηριώνεται ανάγκη αντικατάστασης."
-            : "Voltage sag was elevated in this trial. Repeat under comparable conditions before inferring wear. Replacement is not established.";
+            ? "Υπάρχουν ενδείξεις φυσιολογικής φθοράς. Αν δεν έχεις προβλήματα στην καθημερινή χρήση, δεν χρειάζεται να ξανακάνεις το τεστ ή να αλλάξεις μπαταρία εξαιτίας αυτού του αποτελέσματος. Αν η αυτονομία δεν σε καλύπτει, μπορείς να επιλέξεις αντικατάσταση."
+            : "Signs are consistent with normal wear. If everyday use is trouble-free, this result alone does not call for another test or battery replacement. If battery life no longer meets your needs, replacement is your choice.";
 
 // 🔴 PRIORITY 4 — CALIBRATION
 } else if (calibrationDrift != null && calibrationDrift.length > 0 && calibrationDrift[0]) {
@@ -15155,8 +15159,8 @@ if (lab14_systemLimited[0]) {
 
     summary = "Critical".equals(labelSafe)
             ? (gr
-                ? "Αυξημένη πτώση τάσης υπό φορτίο — απαιτείται επανέλεγχος σε συγκρίσιμες συνθήκες."
-                : "Elevated load-voltage sag — retest under comparable conditions.")
+                ? "Καταγράφηκε αυξημένη πτώση τάσης — χρειάζεται επιβεβαίωση αν επιμένει ή υπάρχουν συμπτώματα."
+                : "Elevated voltage drop recorded — further assessment if persistent or symptomatic.")
             : String.format(
                     Locale.US,
                     gr ? "Κατάσταση απόκρισης: %s" : "Response category: %s",
