@@ -15049,11 +15049,10 @@ boolean normalAgeingPattern =
         !Float.isNaN(deltaTemp) &&
         deltaTemp < 2.5f;
 
-if (normalAgeingPattern) {
-    labelSafe = "Normal";
-    res.label = "Normal";
-    lab14LastLabel = "Normal";
-}
+// Preserve the observed Weak sag category even when other measurements
+// are reassuring. Reclassifying it as Normal contradicts the plain-language
+// wear message and wrongly turns yellow results green. The downstream
+// human verdict decides whether continued use is appropriate.
 
 // =====================================================
 // 🔴 RECOMMENDATION ENGINE (FINAL — PRIORITIZED)
@@ -15065,15 +15064,15 @@ String recommendation;
 if (lab14_systemLimited[0]) {
 
     recommendation = gr
-            ? "Η συσκευή περιόρισε το φορτίο (BMS). Συνιστάται επανάληψη υπό διαφορετικές συνθήκες."
-            : "Device limited the load (BMS). Retest under different conditions is recommended.";
+            ? "Το κινητό περιόρισε την καταπόνηση, οπότε δεν έχουμε αρκετά στοιχεία για την μπαταρία. Αυτό δεν σημαίνει βλάβη ούτε απαιτεί άμεση επανάληψη. Αν αντιμετωπίζεις προβλήματα στην καθημερινή χρήση, ζήτησε τεχνικό έλεγχο."
+            : "The phone limited the workload, so there is not enough evidence to assess the battery. This does not establish a fault or require an immediate retest. Seek assessment if you have problems in everyday use.";
 
 // 🔴 PRIORITY 2 — NORMAL AGEING
 } else if (normalAgeingPattern) {
 
     recommendation = gr
-            ? "Δεν καταγράφηκε έντονη απόκλιση στις μετρήσεις της συγκεκριμένης δοκιμής."
-            : "No significant deviation was recorded during this test.";
+            ? "Βρήκαμε σημάδια φυσιολογικής φθοράς, αλλά οι υπόλοιπες μετρήσεις της δοκιμής ήταν ικανοποιητικές. Δεν χρειάζεται επανάληψη ή αλλαγή μπαταρίας μόνο γι' αυτό. Αν δεν σε καλύπτει πια η αυτονομία της, η αντικατάσταση είναι δική σου επιλογή."
+            : "We found signs consistent with normal wear, but the other readings were satisfactory. This result alone calls for neither retesting nor replacement. If battery life no longer meets your needs, replacement is your choice.";
 
 // 🔴 PRIORITY 3 — CRITICAL
 } else if ("Critical".equals(labelSafe)) {
@@ -15093,15 +15092,15 @@ if (lab14_systemLimited[0]) {
 } else if (calibrationDrift != null && calibrationDrift.length > 0 && calibrationDrift[0]) {
 
     recommendation = gr
-            ? "Πιθανή ασυμφωνία ενδείξεων — επαναλάβετε τη μέτρηση. Δεν απαιτείται πλήρης εκφόρτιση."
-            : "Possible gauge discrepancy — repeat the observation. A full discharge is not required.";
+            ? "Η ένδειξη στάθμης φόρτισης δεν ήταν απόλυτα συνεπής. Δεν αποδεικνύει βλάβη ή ανάγκη αλλαγής μπαταρίας. Δεν χρειάζεται άλλη καταπόνηση μόνο γι' αυτό. Αν βλέπεις ξαφνικά άλματα στο ποσοστό ή σβησίματα, ζήτησε τεχνικό έλεγχο."
+            : "The charge-level indicator was inconsistent. That does not prove a battery fault or replacement need. No additional stress test is needed for this alone. Seek assessment if the percentage jumps suddenly or the phone shuts down unexpectedly.";
 
 // 🔴 PRIORITY 5 — UNKNOWN
 } else if ("Unknown".equals(labelSafe)) {
 
     recommendation = gr
-            ? "Ανεπαρκή δεδομένα για αξιόπιστη διάγνωση."
-            : "Insufficient data for reliable diagnosis.";
+            ? "Δεν έχουμε αρκετές αξιόπιστες μετρήσεις για συμπέρασμα. Αυτό δεν σημαίνει ότι η μπαταρία είναι χαλασμένη. Η επανάληψη είναι προαιρετική· αν αντιμετωπίζεις πρόβλημα στην καθημερινή χρήση, ζήτησε τεχνικό έλεγχο."
+            : "There are not enough reliable readings for a conclusion. This does not mean the battery is broken. Retesting is optional; seek assessment if you have everyday-use problems.";
 
 // 🔴 DEFAULT — NORMAL
 } else {
@@ -15152,15 +15151,15 @@ if (lab14_systemLimited[0]) {
 } else if (normalAgeingPattern) {
 
     summary = gr
-            ? "Χωρίς έντονη μεταβολή στην παρούσα δοκιμή — το SoH δεν μετρήθηκε."
-            : "No pronounced change in this trial — SoH was not measured.";
+            ? "Φυσιολογική φθορά: η μπαταρία ανταποκρίθηκε ικανοποιητικά, χωρίς ένδειξη ότι πρέπει να αλλαχτεί. Το ακριβές ποσοστό υγείας δεν μετρήθηκε."
+            : "Normal wear: the battery responded satisfactorily, with no established need for replacement. Exact battery health was not measured.";
 
 } else {
 
     summary = "Critical".equals(labelSafe)
             ? (gr
-                ? "Καταγράφηκε αυξημένη πτώση τάσης — χρειάζεται επιβεβαίωση αν επιμένει ή υπάρχουν συμπτώματα."
-                : "Elevated voltage drop recorded — further assessment if persistent or symptomatic.")
+                ? "Βρέθηκε μεγαλύτερη πτώση τάσης από το αναμενόμενο. Αυτό μόνο του δεν σημαίνει αλλαγή μπαταρίας ή ανάγκη δεύτερης καταπόνησης. Αν εμφανίζονται προβλήματα στη χρήση, ζήτησε τεχνικό έλεγχο."
+                : "Voltage dropped more than expected under load. This alone requires neither replacement nor another stress test. Seek assessment if you have everyday-use problems.")
             : String.format(
                     Locale.US,
                     gr ? "Κατάσταση απόκρισης: %s" : "Response category: %s",
@@ -15253,8 +15252,8 @@ private void lab14LogFinalScore(
     }
     if ("Critical".equals(lbl)) {
         logLabelWarnValue(gr ? "Αυξημένη μεταβολή τάσης" : "Elevated voltage response",
-                gr ? "Η ένδειξη από μόνη της δεν σημαίνει αντικατάσταση· ζητήστε τεχνικό έλεγχο εάν υπάρχουν συμπτώματα"
-                   : "This reading alone does not require replacement; seek assessment if symptomatic");
+                gr ? "Η ένδειξη από μόνη της δεν σημαίνει αντικατάσταση ή δεύτερο τεστ. Αν υπάρχουν προβλήματα στην καθημερινή χρήση, ζήτησε τεχνικό έλεγχο."
+                   : "This reading alone requires neither replacement nor another test. Seek assessment if everyday-use symptoms occur.");
     }
 
     // ----------------------------------------------------
@@ -15274,8 +15273,8 @@ private void lab14LogFinalScore(
     if (calibration) {
         logLabelWarnValue(
                 gr ? "Ενδεικτική απόκλιση στάθμης φόρτισης" : "Indicative charge-level deviation",
-                gr ? "Παρατηρήθηκε ασυνέπεια στην ένδειξη — απαιτείται επανάληψη για επιβεβαίωση"
-                   : "Gauge inconsistency observed — repeat to confirm");
+                gr ? "Η στάθμη φόρτισης είχε ασυνέπεια — δεν σημαίνει βλάβη ή ανάγκη επανάληψης. Έλεγξέ το αν το ποσοστό πέφτει ξαφνικά."
+                   : "Charge indicator was inconsistent — not proof of a fault and no retest required. Seek assessment if percentage jumps occur.");
     }
 
     // ----------------------------------------------------
