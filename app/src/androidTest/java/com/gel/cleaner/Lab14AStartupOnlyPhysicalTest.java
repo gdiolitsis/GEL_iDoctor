@@ -51,7 +51,7 @@ public final class Lab14AStartupOnlyPhysicalTest {
     @Test
     public void actualStressStartupShowsRunningDialogAndDoesNotReturnHome()
             throws Exception {
-        assertTrue("Never exercise a release build", BuildConfig.DEBUG);
+        assertTrue("Never exercise a release build", (ApplicationProvider.getApplicationContext().getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0);
         Context ctx = ApplicationProvider.getApplicationContext();
         Intent launch = new Intent(ctx, ManualTestsActivity.class);
         launch.putExtra("gel.qa.lab14a.startup_only", true);
