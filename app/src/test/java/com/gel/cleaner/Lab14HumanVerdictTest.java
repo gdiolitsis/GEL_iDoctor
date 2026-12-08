@@ -57,7 +57,7 @@ public final class Lab14HumanVerdictTest {
                 "Critical", true, false, false, true, false, false, 2f, 38f);
         assertEquals(Lab14HumanVerdict.Tone.CAUTION, recovered.tone);
         assertTrue(recovered.message.contains("επέστρεψε κοντά στην αρχική της τιμή"));
-        assertFalse(recovered.message.contains("σαν καινούργια."));
+        assertTrue(recovered.message.contains("όχι απόδειξη ότι η μπαταρία είναι σαν καινούργια"));
     }
 
     @Test public void highPeakIsNotConfusedWithRise() {
