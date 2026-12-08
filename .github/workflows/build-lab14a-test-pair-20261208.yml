@@ -1,0 +1,44 @@
+name: Lab14A diagnostic APK pair (debug only)
+on:
+  pull_request:
+    paths:
+      - 'app/src/main/java/com/gel/cleaner/ManualTestsActivity.java'
+      - 'app/src/main/java/com/gel/cleaner/iDoctorEngine.java'
+      - 'app/src/androidTest/java/com/gel/cleaner/Lab14ADeviceBatteryProbeTest.java'
+      - '.github/workflows/build-lab14a-test-pair-20261208.yml'
+permissions:
+  contents: read
+jobs:
+  build-debug-apks:
+    if: ${{ github.event.pull_request.head.ref == 'fix/lab14a-startup-diagnostics-20261208' && github.event.pull_request.base.ref == 'main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+      - name: Build debug app and instrumentation APK (no release signing)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+          bash tools/webrtc/fetch_promoted_webrtc.sh --production-only
+          ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --console=plain
+          ls -l app/build/outputs/apk/debug/*.apk app/build/outputs/apk/androidTest/debug/*.apk
+      - name: Upload debug APKs for device lab (not Play)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: lab14a-device-probe-debug-apks
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/androidTest/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
