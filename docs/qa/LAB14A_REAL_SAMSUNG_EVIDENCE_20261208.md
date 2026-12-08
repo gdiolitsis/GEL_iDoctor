@@ -54,3 +54,15 @@ Source: user-provided Firebase Test Lab instrumentation test log excerpts from m
 - This test does not bypass safeguards, start full stress, or solve the original A21s issue; it independently validates the safe rejection behavior of the second popup.
 - AndroidX UI Automator dependency was added to `app/build.gradle`. Verify instrumentation compilation and then run *only this test class* on the physical Galaxy A13 before making any claim.
 - The standalone device probe class and this new UI class must be run separately using `--test-targets='class com.gel.cleaner.Lab14AAdvisoryPhysicalGateTest'` to avoid false assumptions that the previous passed 1/1 test includes the popup.
+
+## Physical second-popup UI test — CONFIRMED PASSED
+
+Source: user-provided Firebase Test Lab UI logs, matrix `matrix-2w7qgbwqb31vj`, 2026-12-08 13:21 local (console label), physical Galaxy A13 API 34.
+
+- Test class: `com.gel.cleaner.Lab14AAdvisoryPhysicalGateTest`.
+- Firebase result: **Passed**, runtime 14 seconds.
+- Exact log: `GEL_LAB14A_ADVISORY_QA: DEVICE=SM-A135U HARDWARE=exynos850 API=34 percent=100 plugged=2`.
+- Exact log: `GEL_LAB14A_ADVISORY_QA: INVALID_CONDITIONS_REJECTED=true`.
+- Interpretation: the **actual advisory Continue-button rejection path** completed, did not invoke stress callback in these invalid conditions, and test activity did not report finishing.
+- These results establish a working safety-gate path on physical Exynos 850 with AC-powered, fully charged battery. They do **not** show valid-condition passage, full stress start, any stress measurements, or fix confirmation on the user's A21s.
+- No need to repeat the previously passed hardware probe or advisory safety test for this finding.
