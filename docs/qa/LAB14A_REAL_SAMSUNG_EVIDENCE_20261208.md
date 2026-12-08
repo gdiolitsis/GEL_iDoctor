@@ -66,3 +66,15 @@ Source: user-provided Firebase Test Lab UI logs, matrix `matrix-2w7qgbwqb31vj`, 
 - Interpretation: the **actual advisory Continue-button rejection path** completed, did not invoke stress callback in these invalid conditions, and test activity did not report finishing.
 - These results establish a working safety-gate path on physical Exynos 850 with AC-powered, fully charged battery. They do **not** show valid-condition passage, full stress start, any stress measurements, or fix confirmation on the user's A21s.
 - No need to repeat the previously passed hardware probe or advisory safety test for this finding.
+
+## Stage 3 — Requested startup-only stress smoke test (2026-12-08)
+
+Goal explicitly narrowed by owner: determine whether the real Lab14A stress **starts and displays its progress UI** or returns to the application home screen. Do not collect a battery health verdict.
+
+- New test: `com.gel.cleaner.Lab14AStartupOnlyPhysicalTest` invokes the actual `lab14BatteryHealthStressTest_REAL` method on an actual physical device, observes `lab14Running` and visible `lab14Dialog` after ~1.2 seconds, then stops the stress workers and cleans up in `finally`.
+- Test-only opt-in `gel.qa.lab14a.startup_only` allows bypass of the *charging check only* if `BuildConfig.DEBUG` is true. Release builds cannot activate it. The test deliberately invokes the true stress startup directly rather than pretending that a 100%/AC-powered Test Lab phone can pass the two production preparatory dialogs.
+- This test does **not** validate the two dialogs (the previous stage already covered the second dialog's rejection path), the 30-90%/unplugged production entry, full-length discharge, or SoH outcomes.
+- The observed real charge-counter guard remains in effect. If a hardware counter is unavailable, the test should fail, not synthesize measurements.
+- Expected specific success signal: `GEL_LAB14A_START_QA: STARTUP_SMOKE_PASS=true (NO battery verdict)`. Errors and the `GEL_LAB14A` trace must be analyzed if it fails.
+- No Google test executed at the time this note was authored. Run only after Android compile and both APK outputs succeed, using `--test-targets='class com.gel.cleaner.Lab14AStartupOnlyPhysicalTest'` on physical `model=a13,version=34`.
+- The full user-reported A21s defect remains an independent acceptance gate.
