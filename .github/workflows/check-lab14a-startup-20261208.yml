@@ -8,6 +8,7 @@ on:
       - 'app/src/test/java/com/gel/cleaner/Lab14ABatteryApiMatrixRobolectricTest.java'
       - 'app/src/androidTest/java/com/gel/cleaner/Lab14ADeviceBatteryProbeTest.java'
       - 'app/src/androidTest/java/com/gel/cleaner/Lab14AAdvisoryPhysicalGateTest.java'
+      - 'app/src/androidTest/java/com/gel/cleaner/Lab14AStartupOnlyPhysicalTest.java'
       - 'app/build.gradle'
       - '.github/workflows/check-lab14a-startup-20261208.yml'
 permissions:
