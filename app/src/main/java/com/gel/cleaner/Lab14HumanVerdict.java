@@ -83,9 +83,12 @@ public final class Lab14HumanVerdict {
         }
 
         if ("Weak".equals(stressClass)) {
-            return new Decision(Tone.POSITIVE, greek
-                    ? "Η μπαταρία σου παρουσιάζει ενδείξεις φυσιολογικής φθοράς, με αυξημένη πτώση τάσης υπό φορτίο. Στη συγκεκριμένη δοκιμή η θερμοκρασία και οι υπόλοιπες ηλεκτρικές ενδείξεις παρέμειναν σε αποδεκτά επίπεδα. Μπορείς να συνεχίσεις να τη χρησιμοποιείς κανονικά, εφόσον δεν παρουσιάζει υπερθέρμανση, διόγκωση, ασυνήθιστη οσμή ή απρόσμενες διακοπές λειτουργίας. Δεν προκύπτει προς το παρόν ανάγκη αντικατάστασης."
-                    : "Your battery showed elevated voltage sag under load, but this trial recorded no additional concerning electrical or thermal findings. You can continue normal use provided there is no overheating, swelling, unusual smell or unexpected shutdown. These findings do not establish an immediate need for replacement.");
+            // A usable but worn battery is a CAUTION (yellow), never a
+            // reassuring green. Preserve the stronger independent-flag cases
+            // above, which cannot be treated as routine wear.
+            return new Decision(Tone.CAUTION, greek
+                    ? "Η μπαταρία σου παρουσιάζει ενδείξεις φυσιολογικής φθοράς. Στη συγκεκριμένη δοκιμή δεν βρέθηκαν πρόσθετες ανησυχητικές ηλεκτρικές ή θερμικές ενδείξεις που να δικαιολογούν άμεση αντικατάσταση. Μπορείς να συνεχίσεις να τη χρησιμοποιείς, εφόσον δεν παρουσιάζει υπερθέρμανση, διόγκωση, ασυνήθιστη οσμή ή απρόσμενες διακοπές λειτουργίας. Αν η μειωμένη αυτονομία σε ενοχλεί, η αντικατάσταση είναι επιλογή σου και όχι απαίτηση αυτού του τεστ. Η εκτίμηση βασίζεται στην απόκριση υπό φορτίο, όχι σε μέτρηση ποσοστού υγείας."
+                    : "Your battery shows signs consistent with normal wear. This test found no additional concerning electrical or thermal signs that would justify immediate replacement. You can continue using it if there is no overheating, swelling, unusual smell or unexpected shutdown. If shorter battery life bothers you, replacement is an option, not a requirement established by this test. This is based on response under load, not a measured battery-health percentage.");
         }
 
         return new Decision(Tone.POSITIVE, greek
