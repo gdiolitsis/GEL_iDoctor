@@ -5,6 +5,8 @@ on:
       - 'app/src/main/java/com/gel/cleaner/ManualTestsActivity.java'
       - 'app/src/main/java/com/gel/cleaner/iDoctorEngine.java'
       - 'app/src/androidTest/java/com/gel/cleaner/Lab14ADeviceBatteryProbeTest.java'
+      - 'app/src/androidTest/java/com/gel/cleaner/Lab14AAdvisoryPhysicalGateTest.java'
+      - 'app/build.gradle'
       - '.github/workflows/build-lab14a-test-pair-20261208.yml'
 permissions:
   contents: read
