@@ -14436,7 +14436,22 @@ private String lab14DisplayStressClass(String internalLabel, boolean gr) {
         return gr ? "Ενδείξεις φυσιολογικής φθοράς"
                   : "Signs consistent with normal wear";
     }
-    return internalLabel == null ? "Unknown" : internalLabel;
+    if ("Excellent".equals(internalLabel)) {
+        return gr ? "Πολύ καλή απόκριση στη δοκιμή" : "Very good response in this test";
+    }
+    if ("Good".equals(internalLabel)) {
+        return gr ? "Καλή απόκριση στη δοκιμή" : "Good response in this test";
+    }
+    if ("Normal".equals(internalLabel)) {
+        return gr ? "Φυσιολογική απόκριση στη δοκιμή" : "Normal response in this test";
+    }
+    if (internalLabel == null || "Unknown".equals(internalLabel)
+            || "Insufficient electrical data".equals(internalLabel)
+            || "Limited".equals(internalLabel)) {
+        return gr ? "Δεν υπάρχουν αρκετά στοιχεία για συμπέρασμα"
+                  : "Not enough evidence for a conclusion";
+    }
+    return gr ? "Μη διαθέσιμη αξιολόγηση" : "Assessment unavailable";
 }
 
 // ============================================================
@@ -15241,8 +15256,8 @@ private void lab14LogFinalScore(
     // ----------------------------------------------------
     // Experimental classification only: a short stress trial does not certify SoH.
     String categoryText = lab14DisplayStressClass(lbl, gr)
-            + (gr ? " — απόκριση σε αυτό το φορτίο, όχι SoH"
-                  : " — response under this load, not SoH");
+            + (gr ? " — αφορά μόνο αυτή τη δοκιμή, όχι τη συνολική υγεία της μπαταρίας"
+                  : " — this test only, not overall battery health");
     if ("Critical".equals(lbl) || "Weak".equals(lbl)) {
         logLabelWarnValue(condLabel, categoryText);
     } else if ("Excellent".equals(lbl) || "Good".equals(lbl) || "Normal".equals(lbl)) {
