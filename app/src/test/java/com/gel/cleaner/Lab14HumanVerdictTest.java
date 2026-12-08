@@ -76,8 +76,9 @@ public final class Lab14HumanVerdictTest {
         Lab14HumanVerdict.Decision d = Lab14HumanVerdict.evaluate(
                 true, "Critical", true, false, false, false, false, false, 9f, 35f);
         assertEquals(Lab14HumanVerdict.Tone.CAUTION, d.tone);
-        assertTrue(d.message.contains("Επανάλαβε σε συγκρίσιμες συνθήκες"));
-        assertTrue(d.message.contains("αν το εύρημα επιμένει ή εμφανίζονται συμπτώματα"));
+        assertTrue(d.message.contains("δεν αποδεικνύει από μόνη της ότι χρειάζεται αντικατάσταση"));
+        assertTrue(d.message.contains("Δεν απαιτείται δεύτερη καταπόνηση"));
+        assertFalse(d.message.contains("Επανάλαβε σε συγκρίσιμες συνθήκες"));
         assertFalse(d.message.contains("τεχνική εκτίμηση πριν"));
     }
 
