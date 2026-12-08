@@ -1,16 +1,17 @@
 package com.gel.cleaner;
 
-import android.app.Activity;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.BatteryManager;
 import android.util.Log;
-import android.view.View;
-import android.view.ViewGroup;
-import android.widget.Button;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.uiautomator.By;
+import androidx.test.uiautomator.UiDevice;
+import androidx.test.uiautomator.UiObject2;
+import androidx.test.uiautomator.Until;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -31,27 +32,11 @@ import static org.junit.Assert.*;
 public final class Lab14AAdvisoryPhysicalGateTest {
     private static final String TAG = "GEL_LAB14A_ADVISORY_QA";
 
-    private static Button findContinueButton(View v) {
-        if (v instanceof Button) {
-            String title = ((Button) v).getText().toString().toLowerCase(java.util.Locale.ROOT);
-            if (title.contains("continue anyway") || title.contains("συνέχεια παρόλα")) {
-                return (Button) v;
-            }
-        }
-        if (v instanceof ViewGroup) {
-            ViewGroup group = (ViewGroup) v;
-            for (int i = 0; i < group.getChildCount(); i++) {
-                Button match = findContinueButton(group.getChildAt(i));
-                if (match != null) return match;
-            }
-        }
-        return null;
-    }
-
     @Test
     public void actualAdvisoryContinueRejectsInvalidPhysicalBatteryConditions()
             throws Exception {
         AtomicBoolean stressCallbackInvoked = new AtomicBoolean(false);
+        AtomicBoolean invalidPhysicalConditions = new AtomicBoolean(false);
         try (ActivityScenario<ManualTestsActivity> scenario =
                      ActivityScenario.launch(ManualTestsActivity.class)) {
             scenario.onActivity(activity -> {
@@ -75,6 +60,7 @@ public final class Lab14AAdvisoryPhysicalGateTest {
                     return;
                 }
 
+                invalidPhysicalConditions.set(true);
                 try {
                     Method show = ManualTestsActivity.class.getDeclaredMethod(
                             "showLab14PreTestAdvisory", Runnable.class);
@@ -85,16 +71,29 @@ public final class Lab14AAdvisoryPhysicalGateTest {
                     throw new AssertionError("Could not display production Lab14A advisory", e);
                 }
 
-                Button continueButton = findContinueButton(
-                        activity.getWindow().getDecorView());
-                assertNotNull("Real advisory Continue button not visible", continueButton);
-                continueButton.performClick();
-                assertFalse("Stress must never start when charge level/plugged is invalid",
-                        stressCallbackInvoked.get());
-                assertFalse("Advisory rejection must not close the activity",
-                        activity.isFinishing());
-                Log.i(TAG, "INVALID_CONDITIONS_REJECTED=true");
             });
+
+            if (!invalidPhysicalConditions.get()) return;
+
+            // Use accessibility on the real dialog window, not the Activity
+            // decor view: AlertDialog has its own separate window.
+            UiDevice device = UiDevice.getInstance(
+                    InstrumentationRegistry.getInstrumentation());
+            UiObject2 continueButton = device.wait(
+                    Until.findObject(By.text("Continue anyway")), 5000);
+            if (continueButton == null) {
+                continueButton = device.wait(
+                        Until.findObject(By.text("Συνέχεια παρόλα αυτά")), 1000);
+            }
+            assertNotNull("Real advisory Continue button not visible", continueButton);
+            continueButton.click();
+            device.waitForIdle();
+            assertFalse("Stress must never start when charge level/plugged is invalid",
+                    stressCallbackInvoked.get());
+            scenario.onActivity(activity -> assertFalse(
+                    "Advisory rejection must not close the activity", activity.isFinishing()));
+            Log.i(TAG, "INVALID_CONDITIONS_REJECTED=true");
+
         }
     }
 }
