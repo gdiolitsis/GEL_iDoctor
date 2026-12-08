@@ -13915,13 +13915,16 @@ private void lab14BatteryHealthStressTest() {
         return;
     }
 
+    android.util.Log.i("GEL_LAB14A", "ENTRY: initiating condition-check dialog");
     showLab14ConditionCheck(() -> {
+        android.util.Log.i("GEL_LAB14A", "CONDITIONS_ACCEPTED: preparing advisory dialog");
 
         if (!lab14AdvisoryShown) {
 
             lab14AdvisoryShown = true;
 
             showLab14PreTestAdvisory(() -> {
+                android.util.Log.i("GEL_LAB14A", "ADVISORY_ACCEPTED: entering full stress startup");
                 lab14BatteryHealthStressTest_REAL();
             });
 
@@ -13949,12 +13952,18 @@ private void lab14BatteryHealthStressTest_REAL() {
     // --------------------------------------------------
     // 🔴 HARD ENTRY GUARD
     // --------------------------------------------------
-    if (lab14Running) return;
+    if (lab14Running) {
+        android.util.Log.w("GEL_LAB14A", "START_BLOCKED: already running");
+        return;
+    }
+
+    android.util.Log.i("GEL_LAB14A", "START_ENTER: full stress startup requested");
 
     // --------------------------------------------------
     // 🔴 CHECK CHARGING (FIRST - CRITICAL)
     // --------------------------------------------------
     if (isChargingNowSafe()) {
+        android.util.Log.w("GEL_LAB14A", "START_BLOCKED: charging at start");
 
         logWarn(gr
                 ? "Η δοκιμή απαιτεί να μην φορτίζει η συσκευή."
@@ -14323,6 +14332,7 @@ logLine();
 // ------------------------------------------------------------
 // 🔴 MAIN DIALOG + STATE
 // ------------------------------------------------------------
+android.util.Log.i("GEL_LAB14A", "INITIALIZATION_READY: stress UI and worker startup follows");
 lab14Running = true;
 lab14BoostActive = false;
 lab14SoftPhaseStarted = false;
@@ -14369,6 +14379,7 @@ ui.post(lab14VibrationLoop);
 // 🔴 START UI (THIS DRIVES EVERYTHING)
 // ------------------------------------------------------------
 startLab14SharedUI(durationSec, gr);
+android.util.Log.i("GEL_LAB14A", "STRESS_UI_STARTED: Lab14A session initialized");
 
 // ❌ ΔΕΝ καλείς:
 // startLab14ProgressLoop()
@@ -21318,6 +21329,10 @@ private void showLab14PreTestAdvisory(Runnable onContinue) {
                 && (Float.isNaN(temp) || temp < 39f)
                 && (Float.isNaN(cpu) || cpu < 60f)
                 && !charging;
+
+        android.util.Log.i("GEL_LAB14A", "ADVISORY_RECHECK: percent=" + percent
+                + " batteryTempC=" + temp + " cpuTempC=" + cpu
+                + " charging=" + charging + " allowed=" + conditionsOk);
 
         if (!conditionsOk) {
 
