@@ -16540,8 +16540,21 @@ if (!trace14A.valid) {
             (gr ? "Μ/Δ — μη έγκυρη διαφορά αρχής–τέλους (" : "N/A — unverified start/end evidence (")
                     + trace14A.reason + ")");
 } else {
+    // Relative share of the ACTUAL initial fuel-gauge reading, not the
+    // Android battery-level percentage and not a guessed design capacity.
+    // Present it only when the discharge trace is verified and the endpoint
+    // reading itself is meaningful; retain the exact mAh result.
+    String measuredDrainDisplay = drainMah + " mAh";
+    if (startMah > 0 && endMah >= 0 && endMah < startMah
+            && drainMah > 0 && drainMah <= startMah) {
+        double percentageOfInitialCharge = 100.0 * drainMah / startMah;
+        measuredDrainDisplay += String.format(java.util.Locale.getDefault(),
+                gr ? " (%.1f%% της αρχικής διαθέσιμης φόρτισης)"
+                   : " (%.1f%% of initial remaining charge)",
+                percentageOfInitialCharge);
+    }
     logLabelOkValue(gr ? "Μετρημένη κατανάλωση 14A" : "14A measured discharge",
-            drainMah + " mAh");
+            measuredDrainDisplay);
     logInfo(gr ? ("Πηγή 14A: " + trace14A.source
                     + " — τα ενδιάμεσα δείγματα ελέγχουν την αξιοπιστία, δεν απαιτούνται για την τελική διαφορά.")
                : ("14A source: " + trace14A.source
