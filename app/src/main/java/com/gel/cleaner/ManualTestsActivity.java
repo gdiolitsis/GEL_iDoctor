@@ -13962,7 +13962,15 @@ private void lab14BatteryHealthStressTest_REAL() {
     // --------------------------------------------------
     // 🔴 CHECK CHARGING (FIRST - CRITICAL)
     // --------------------------------------------------
-    if (isChargingNowSafe()) {
+    // Explicit, debug-only QA override for Test Lab's permanently USB-powered
+    // physical devices. Never available in release builds. No battery-health
+    // verdict may be generated from this startup-only exercise.
+    final boolean qaStartupOnly = BuildConfig.DEBUG && getIntent() != null
+            && getIntent().getBooleanExtra("gel.qa.lab14a.startup_only", false);
+    if (qaStartupOnly) {
+        android.util.Log.w("GEL_LAB14A", "QA_STARTUP_ONLY: charging precondition bypassed for startup observation");
+    }
+    if (isChargingNowSafe() && !qaStartupOnly) {
         android.util.Log.w("GEL_LAB14A", "START_BLOCKED: charging at start");
 
         logWarn(gr
