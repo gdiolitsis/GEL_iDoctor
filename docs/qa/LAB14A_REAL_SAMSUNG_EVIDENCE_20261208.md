@@ -78,3 +78,10 @@ Goal explicitly narrowed by owner: determine whether the real Lab14A stress **st
 - Expected specific success signal: `GEL_LAB14A_START_QA: STARTUP_SMOKE_PASS=true (NO battery verdict)`. Errors and the `GEL_LAB14A` trace must be analyzed if it fails.
 - No Google test executed at the time this note was authored. Run only after Android compile and both APK outputs succeed, using `--test-targets='class com.gel.cleaner.Lab14AStartupOnlyPhysicalTest'` on physical `model=a13,version=34`.
 - The full user-reported A21s defect remains an independent acceptance gate.
+
+## Stage 3 — actual startup physical test (failed due to TEST BUG, not diagnosed production startup)
+- User-supplied Firebase Test Lab result `matrix-3q3gbu0996xi2` (Galaxy A13, API34), 2026-12-08 14:50 local: **Failed**, test `actualStressStartupShowsRunningDialogAndDoesNotReturnHome`.
+- Exact failure: `ClassCastException: androidx.appcompat.app.AlertDialog cannot be cast to android.app.AlertDialog`, line 77 of `Lab14AStartupOnlyPhysicalTest.java`. Instrumentation test incorrectly imported `android.app.AlertDialog` while the actual `ManualTestsActivity.lab14Dialog` is declared `androidx.appcompat.app.AlertDialog`.
+- Conclusion: the test failed while *observing* startup, so verdict on actual stress progress UI / home navigation is **inconclusive**. Do not label production Lab14A as failing or passing based on this test.
+- Fixed in QA branch, commit `d3f48df51af55de5f7653e8bcec04defcbd349fa`, by using the correct AppCompat type in the instrumentation test. The actual Lab14A code was not changed in this fix.
+- Must rebuild the latest debug + androidTest APK pair and rerun **only** the startup-only class on the physical a13. Never reuse artifact `16164822617` / run `48055709392` for the retest because that pair contains the old broken test.
