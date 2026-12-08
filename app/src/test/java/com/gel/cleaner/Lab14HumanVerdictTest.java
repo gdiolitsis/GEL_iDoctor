@@ -18,15 +18,15 @@ public final class Lab14HumanVerdictTest {
         Lab14HumanVerdict.Decision d = verdict("Weak", 3f, 40f);
         assertEquals(Lab14HumanVerdict.Tone.CAUTION, d.tone);
         assertTrue(d.message.contains("σημάδια φυσιολογικής φθοράς"));
-        assertTrue(d.message.contains("δεν χρειάζεται ούτε να την αλλάξεις ούτε να επαναλάβεις το τεστ"));
-        assertTrue(d.message.contains("Το τεστ δεν μετρά ακριβές ποσοστό υγείας"));
+        assertTrue(d.message.contains("χωρίς να επαναλάβεις το τεστ"));
+        assertTrue(d.message.contains("το 14Α δεν μετρά πόσες ώρες έχασε"));
     }
 
     @Test public void normalGoodExcellentAllReceivePositiveButNotAbsoluteSafetyClaim() {
         for (String category : new String[] {"Normal", "Good", "Excellent"}) {
             Lab14HumanVerdict.Decision d = verdict(category, 2f, 37f);
             assertEquals(category, Lab14HumanVerdict.Tone.POSITIVE, d.tone);
-            assertTrue(d.message.contains("Μπορείς να συνεχίσεις"));
+            assertTrue(d.message.contains("Δεν χρειάζεται κάποια ενέργεια"));
             assertTrue(d.message.contains("δεν μετρά ακριβές ποσοστό υγείας"));
             assertFalse(d.message.contains("άψογα"));
         }
@@ -35,38 +35,35 @@ public final class Lab14HumanVerdictTest {
     @Test public void criticalVoltageSagDoesNotRequireRetestOrReplacement() {
         Lab14HumanVerdict.Decision d = verdict("Critical", 2f, 39f);
         assertEquals(Lab14HumanVerdict.Tone.CAUTION, d.tone);
-        assertTrue(d.message.contains("Ακόμη κι αν η ίδια ένδειξη εμφανιστεί ξανά"));
-        assertTrue(d.message.contains("Μην καταπονείς ξανά"));
-        assertTrue(d.message.contains("δεν σημαίνει αντικατάσταση"));
+        assertTrue(d.message.contains("Δεν έχουμε επιβεβαιώσει επαρκή επαναφορά"));
+        assertTrue(d.message.contains("ούτε χρειάζεται να επαναλάβεις"));
+        assertTrue(d.message.contains("δεν σημαίνει υποχρεωτική αλλαγή"));
     }
 
-    @Test public void distinctElectricalFlagsGiveDistinctHonestAdvice() {
+    @Test public void electricalFlagsAreDistinctAndNoSwellingProxyIsEvaluated() {
         Lab14HumanVerdict.Decision drop = withFlag(0);
-        Lab14HumanVerdict.Decision proxy = withFlag(1);
         Lab14HumanVerdict.Decision gauge = withFlag(2);
         Lab14HumanVerdict.Decision electrical = withFlag(3);
-        for (Lab14HumanVerdict.Decision d : new Lab14HumanVerdict.Decision[] {drop, proxy, gauge, electrical}) {
-            assertEquals(Lab14HumanVerdict.Tone.CAUTION, d.tone);
-            assertFalse(d.message.contains("ξανακάνεις το τεστ"));
-        }
-        assertTrue(proxy.message.contains("ΔΕΝ σημαίνει ότι διαπιστώθηκε διόγκωση"));
-        assertTrue(gauge.message.contains("ένδειξη φόρτισης"));
+        assertEquals(Lab14HumanVerdict.Tone.CAUTION, drop.tone);
+        assertEquals(Lab14HumanVerdict.Tone.CAUTION, gauge.tone);
+        assertEquals(Lab14HumanVerdict.Tone.CAUTION, electrical.tone);
         assertTrue(drop.message.contains("ηλεκτρική αστάθεια"));
+        assertTrue(gauge.message.contains("δεν ήταν απόλυτα συνεπής"));
         assertEquals(drop.message, electrical.message);
     }
 
-    @Test public void higherPriorityPhysicalProxyOverridesWeakReassurance() {
-        Lab14HumanVerdict.Decision d = Lab14HumanVerdict.evaluate(true,
-                "Weak", true, false, false, true, false, false, 3f, 38f);
-        assertEquals(Lab14HumanVerdict.Tone.CAUTION, d.tone);
-        assertTrue(d.message.contains("ΔΕΝ σημαίνει ότι διαπιστώθηκε διόγκωση"));
-        assertFalse(d.message.contains("χωρίς πρόσθετες ανησυχητικές"));
+    @Test public void confirmedRecoveryChangesCriticalMessageButNotTone() {
+        Lab14HumanVerdict.Decision recovered = Lab14HumanVerdict.evaluate(true,
+                "Critical", true, false, false, true, false, false, 2f, 38f);
+        assertEquals(Lab14HumanVerdict.Tone.CAUTION, recovered.tone);
+        assertTrue(recovered.message.contains("επέστρεψε κοντά στην αρχική της τιμή"));
+        assertFalse(recovered.message.contains("σαν καινούργια."));
     }
 
     @Test public void highPeakIsNotConfusedWithRise() {
         Lab14HumanVerdict.Decision d = verdict("Normal", 2f, 46f);
         assertEquals(Lab14HumanVerdict.Tone.CAUTION, d.tone);
-        assertTrue(d.message.contains("αρκετή θερμοκρασία"));
+        assertTrue(d.message.contains("ζεστάθηκε περισσότερο"));
         assertTrue(d.message.contains("Άφησε τη συσκευή να κρυώσει"));
         assertFalse(d.message.contains("ανέβηκε αισθητά"));
     }
@@ -75,7 +72,7 @@ public final class Lab14HumanVerdictTest {
         Lab14HumanVerdict.Decision d = Lab14HumanVerdict.evaluate(true,
                 "Unknown", false, true, false, false, false, false, 2f, 52f);
         assertEquals(Lab14HumanVerdict.Tone.CAUTION, d.tone);
-        assertTrue(d.message.contains("ζεστάθηκε πολύ"));
+        assertTrue(d.message.contains("πολύ υψηλή θερμοκρασία"));
         assertTrue(d.message.contains("Σταμάτησε την καταπόνηση"));
     }
 
@@ -107,7 +104,7 @@ public final class Lab14HumanVerdictTest {
             assertFalse(d.message.contains("πρέπει να αλλάξεις μπαταρία"));
         }
         assertTrue(limited.message.contains("μείωσε αυτόματα την καταπόνηση"));
-        assertTrue(unknown.message.contains("Δεν συγκεντρώθηκαν αρκετές"));
+        assertTrue(unknown.message.contains("Δυστυχώς δεν κατάφερα"));
     }
 
     @Test public void englishAllMajorBranchesNeverClaimMeasuredHealth() {
@@ -120,6 +117,6 @@ public final class Lab14HumanVerdictTest {
         }
         Lab14HumanVerdict.Decision hot = Lab14HumanVerdict.evaluate(false,
                 "Normal", true, false, false, false, false, false, 3f, 52f);
-        assertTrue(hot.message.contains("very hot"));
+        assertTrue(hot.message.contains("very high temperature"));
     }
 }
