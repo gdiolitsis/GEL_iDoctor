@@ -85,3 +85,16 @@ Goal explicitly narrowed by owner: determine whether the real Lab14A stress **st
 - Conclusion: the test failed while *observing* startup, so verdict on actual stress progress UI / home navigation is **inconclusive**. Do not label production Lab14A as failing or passing based on this test.
 - Fixed in QA branch, commit `d3f48df51af55de5f7653e8bcec04defcbd349fa`, by using the correct AppCompat type in the instrumentation test. The actual Lab14A code was not changed in this fix.
 - Must rebuild the latest debug + androidTest APK pair and rerun **only** the startup-only class on the physical a13. Never reuse artifact `16164822617` / run `48055709392` for the retest because that pair contains the old broken test.
+
+## Stage 4 — physical startup-only stress smoke test PASSED (2026-12-08)
+
+**Confirmed by user's actual Firebase Test Lab UI logs** (not inferred from a compile or mocked test):
+- Matrix: `matrix-19yi9wyh75lq8`; instrumentation on Galaxy A13 `SM-A135U`, `HARDWARE=exynos850`, API 34; displayed test time 8 Dec 2026 15:23 local; Firebase **Passed**; runtime 19s.
+- `GEL_LAB14A_START_QA: START_TEST model=SM-A135U hardware=exynos850 androidApi=34`
+- `GEL_LAB14A_START_QA: STARTUP_OBSERVATION running=true progressDialogVisible=true activityFinishing=false`
+- `GEL_LAB14A_START_QA: STARTUP_SMOKE_PASS=true (NO battery verdict)`
+- `GEL_LAB14A_START_QA: CLEANUP_COMPLETE`
+
+**Narrow, evidence-supported conclusion:** The real Lab14A stress startup entry method launched on this physical Exynos 850 Galaxy A13, its running state was true, progress dialog visible, Activity not finishing at the observation point, and cleanup succeeded. The instrumentation deliberately bypasses the entry dialogs by invoking `lab14BatteryHealthStressTest_REAL()` and temporarily bypasses the charging guard for a **debug-only** Test Lab device. It is not proof of full-duration stress, battery discharge/SoH accuracy, a complete user-tapped dialog workflow, or any result on the Galaxy A21s. In particular, do not claim the A21s return-to-home issue is fixed. Keep main, Play and APK6 unchanged.
+
+**Prior failed matrix** `matrix-3q3gbu0996xi2` was an instrumentation test bug (wrong AlertDialog class) corrected before the successful rerun. The passing run used corrected debug/APK pair from GitHub Actions `48067252117` artifact `16169742934`.
