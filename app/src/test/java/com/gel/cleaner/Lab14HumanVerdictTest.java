@@ -13,11 +13,11 @@ public final class Lab14HumanVerdictTest {
     @Test public void weakWithNormalThermalAndNoOtherFlagsCanContinueConditionally() {
         Lab14HumanVerdict.Decision d = goodWeak();
         assertEquals(Lab14HumanVerdict.Tone.CAUTION, d.tone);
-        assertTrue(d.message.startsWith("Η μπαταρία σου παρουσιάζει ενδείξεις φυσιολογικής φθοράς"));
-        assertTrue(d.message.contains("Μπορείς να συνεχίσεις"));
-        assertTrue(d.message.contains("εφόσον"));
-        assertTrue(d.message.contains("όχι απαίτηση αυτού του τεστ"));
-        assertTrue(d.message.contains("ενδείξεις φυσιολογικής φθοράς"));
+        assertTrue(d.message.startsWith("Φίλε, η μπαταρία σου δείχνει σημάδια φυσιολογικής φθοράς"));
+        assertTrue(d.message.contains("δεν χρειάζεται ούτε να την αλλάξεις ούτε να επαναλάβεις το τεστ"));
+        assertTrue(d.message.contains("Αν σε καλύπτει στην καθημερινή χρήση"));
+        assertTrue(d.message.contains("Το τεστ δεν μετρά ακριβές ποσοστό υγείας"));
+        assertTrue(d.message.contains("σημάδια φυσιολογικής φθοράς"));
         assertFalse("Routine wear must not prompt a second test", d.message.contains("Επανάλαβε"));
         assertFalse("Routine wear must not prompt a second test", d.message.contains("ξανακάν"));
     }
@@ -113,7 +113,7 @@ public final class Lab14HumanVerdictTest {
         Lab14HumanVerdict.Decision en = Lab14HumanVerdict.evaluate(false, "Weak",
                 true, false, false, false, false, false, 3f, 40f);
         assertEquals(Lab14HumanVerdict.Tone.CAUTION, en.tone);
-        assertTrue(en.message.contains("You can continue using it if"));
+        assertTrue(en.message.contains("If it still meets your everyday needs"));
         assertFalse(en.message.contains("safe without conditions"));
     }
 }
