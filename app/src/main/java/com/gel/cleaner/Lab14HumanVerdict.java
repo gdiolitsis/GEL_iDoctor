@@ -66,8 +66,8 @@ public final class Lab14HumanVerdict {
         if ("Critical".equals(stressClass) || voltageDropFlag || swellingProxyFlag ||
                 gaugeDiscrepancyFlag || electricalBehaviourFlag) {
             return new Decision(Tone.CAUTION, greek
-                    ? "Καταγράφηκαν ενδείξεις αυξημένης πτώσης τάσης ή ηλεκτρικής ασυνέπειας υπό φορτίο. Μία δοκιμή δεν αποδεικνύει βλάβη ή ανάγκη αντικατάστασης. Επανάλαβε σε συγκρίσιμες συνθήκες και ζήτησε τεχνική εκτίμηση αν το εύρημα επιμένει ή εμφανίζονται συμπτώματα. Αν υπάρχει πραγματική διόγκωση, ασυνήθιστη οσμή ή έντονη υπερθέρμανση, σταμάτησε τη χρήση."
-                    : "Increased voltage sag or electrical inconsistency was recorded under load. One test does not establish damage or a replacement need. Repeat under comparable conditions; seek assessment if the finding persists or symptoms occur. Stop use if there is actual swelling, unusual smell or severe overheating.");
+                    ? "Καταγράφηκε αυξημένη πτώση τάσης ή ηλεκτρική ασυνέπεια υπό φορτίο. Ακόμη κι αν αυτή η ένδειξη επαναληφθεί, δεν αποδεικνύει από μόνη της ότι χρειάζεται αντικατάσταση μπαταρίας. Δεν απαιτείται δεύτερη καταπόνηση μόνο γι' αυτό το εύρημα. Αν παρατηρείς απρόσμενα σβησίματα, έντονη αστάθεια ή ασυνήθιστη θέρμανση, ζήτησε τεχνικό έλεγχο. Σε πραγματική διόγκωση, ασυνήθιστη οσμή ή έντονη υπερθέρμανση, σταμάτησε τη χρήση."
+                    : "Increased voltage sag or electrical inconsistency was recorded under load. Even a repeated reading alone does not establish that the battery needs replacement. A second stress test is not required for this finding alone. Seek technical assessment if there are unexpected shutdowns, instability or unusual heat. Stop use if there is actual swelling, unusual smell or severe overheating.");
         }
 
         if (largeTempRise) {
