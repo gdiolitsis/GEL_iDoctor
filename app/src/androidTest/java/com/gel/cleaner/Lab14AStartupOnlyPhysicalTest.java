@@ -1,6 +1,6 @@
 package com.gel.cleaner;
 
-import android.app.AlertDialog;
+import androidx.appcompat.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
