@@ -43,7 +43,7 @@ public final class Lab14AStartupFailureContractTest {
         assertTrue(guard >= 0);
         String failure = s.substring(guard, s.indexOf("if (Float.isNaN(start.batteryTempC))", guard));
         assertTrue(failure.contains("δεν παρέχει έγκυρη τιμή"));
-        assertTrue(failure.contains("No result was saved"));
+        assertTrue(failure.contains("no result was saved"));
         assertTrue(failure.contains("new AlertDialog.Builder(this)"));
         assertTrue(failure.contains("return;"));
         assertTrue(guard < s.indexOf("startMah = start.chargeNowMah"));
