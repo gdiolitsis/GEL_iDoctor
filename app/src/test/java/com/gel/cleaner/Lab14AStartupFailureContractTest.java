@@ -77,4 +77,22 @@ public final class Lab14AStartupFailureContractTest {
                 advisory.contains("(Float.isNaN(cpu) || cpu < 60f)"));
     }
 
+    @Test public void startupTraceMarksAllMajorStagesWithoutRemovingSafetyGates() throws Exception {
+        Path path = Paths.get("app/src/main/java/com/gel/cleaner/ManualTestsActivity.java");
+        if (!Files.isRegularFile(path)) {
+            path = Paths.get("src/main/java/com/gel/cleaner/ManualTestsActivity.java");
+        }
+        String source = new String(Files.readAllBytes(path), StandardCharsets.UTF_8);
+        assertTrue(source.contains("ENTRY: initiating condition-check dialog"));
+        assertTrue(source.contains("CONDITIONS_ACCEPTED: preparing advisory dialog"));
+        assertTrue(source.contains("ADVISORY_ACCEPTED: entering full stress startup"));
+        assertTrue(source.contains("ADVISORY_RECHECK: percent="));
+        assertTrue(source.contains("START_BLOCKED: charging at start"));
+        assertTrue(source.contains("INITIALIZATION_READY: stress UI and worker startup follows"));
+        assertTrue(source.contains("STRESS_UI_STARTED: Lab14A session initialized"));
+        assertTrue(source.contains("percent >= 30 && percent <= 90"));
+        assertTrue(source.contains("!charging;"));
+        assertTrue(source.contains("new AlertDialog.Builder(this)"));
+    }
+
 }
