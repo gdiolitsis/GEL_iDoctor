@@ -15079,8 +15079,8 @@ if (lab14_systemLimited[0]) {
 } else if ("Critical".equals(labelSafe)) {
 
     recommendation = gr
-            ? "Αυξημένη πτώση τάσης υπό φορτίο σε αυτή τη δοκιμή. Επαναλάβετε σε συγκρίσιμες συνθήκες· ζητήστε τεχνική εκτίμηση αν το εύρημα επιμένει ή υπάρχουν συμπτώματα. Δεν τεκμηριώνεται ανάγκη αντικατάστασης."
-            : "Increased load-voltage sag in this trial. Repeat under comparable conditions; seek assessment if the finding persists or symptoms occur. Replacement is not established.";
+            ? "Καταγράφηκε αυξημένη πτώση τάσης υπό φορτίο. Ακόμη και αν η μέτρηση επαναληφθεί, αυτό από μόνο του δεν σημαίνει ότι πρέπει να αλλάξεις μπαταρία. Δεν χρειάζεται δεύτερο τεστ μόνο γι' αυτή την ένδειξη. Ζήτησε τεχνικό έλεγχο αν υπάρχουν απρόσμενα σβησίματα, αστάθεια ή ασυνήθιστη θέρμανση."
+            : "Increased voltage sag under load. Even if repeated, this alone does not mean the battery must be replaced. No second stress test is needed for this finding alone. Seek technical assessment if there are unexpected shutdowns, instability or unusual heat.";
 
 // 🔴 PRIORITY 3 — WEAK
 } else if ("Weak".equals(labelSafe)) {
@@ -15253,8 +15253,8 @@ private void lab14LogFinalScore(
     }
     if ("Critical".equals(lbl)) {
         logLabelWarnValue(gr ? "Αυξημένη μεταβολή τάσης" : "Elevated voltage response",
-                gr ? "Επαναλάβετε τη δοκιμή και ζητήστε τεχνική εκτίμηση εάν υπάρχουν συμπτώματα"
-                   : "Repeat the test; seek technician assessment if symptoms persist");
+                gr ? "Η ένδειξη από μόνη της δεν σημαίνει αντικατάσταση· ζητήστε τεχνικό έλεγχο εάν υπάρχουν συμπτώματα"
+                   : "This reading alone does not require replacement; seek assessment if symptomatic");
     }
 
     // ----------------------------------------------------
