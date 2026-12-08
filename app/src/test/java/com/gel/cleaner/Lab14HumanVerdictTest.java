@@ -84,7 +84,7 @@ public final class Lab14HumanVerdictTest {
         assertEquals(Lab14HumanVerdict.Tone.CAUTION, d.tone);
         assertTrue(d.message.contains("χωρίς όμως να φτάσει σε υψηλή απόλυτη θερμοκρασία"));
         assertTrue(d.message.contains("Δεν χρειάζεται να ξανακάνεις καταπόνηση"));
-        assertFalse(d.message.contains("χρειάζεται αντικατάσταση"));
+        assertTrue(d.message.contains("δεν σημαίνει ότι υπάρχει βλάβη ή ότι χρειάζεται αντικατάσταση"));
     }
 
     @Test public void missingThermalEvidenceIsNeutral() {
