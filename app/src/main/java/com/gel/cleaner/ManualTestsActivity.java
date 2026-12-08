@@ -446,7 +446,6 @@ private float currentStability = Float.NaN;
 private float recoveryRatio = Float.NaN;
 private float energyEfficiency = Float.NaN;
 
-private int swellingScore = 0;
 
 private boolean isLab14BMode = false;
 
@@ -14472,7 +14471,6 @@ private void lab14LogStressResult(
         long endMah,
         boolean[] lab14_systemLimited,
         boolean[] collapseRisk,
-        boolean smartSwelling,
         boolean[] calibrationDrift
 ) {
 
@@ -15052,7 +15050,6 @@ boolean normalAgeingPattern =
         collapseRisk != null &&
         collapseRisk.length > 0 &&
         !collapseRisk[0] &&
-        !smartSwelling &&
         calibrationDrift != null &&
         calibrationDrift.length > 0 &&
         !calibrationDrift[0] &&
@@ -15216,7 +15213,6 @@ private void lab14LogFinalScore(
         String label,
         float powerMw,
         boolean[] collapseRisk,
-        boolean smartSwelling,
         boolean[] calibrationDrift,
         boolean[] lab14_systemLimited,
         boolean fullValidRun,
@@ -15309,7 +15305,11 @@ private void lab14LogFinalScore(
     // A green value is allowed only when the full run and independent
     // electrical/thermal flags support routine continued use.
     Lab14HumanVerdict.Decision humanVerdict = Lab14HumanVerdict.evaluate(
-            gr, lbl, fullValidRun, limiter, collapse, smartSwelling,
+            gr, lbl, fullValidRun, limiter, collapse,
+            Float.isFinite(vStart[0]) && Float.isFinite(vRecover[0])
+                    && vStart[0] >= 3f && vStart[0] <= 5f
+                    && vRecover[0] >= 3f && vRecover[0] <= 5f
+                    && Math.abs(vStart[0] - vRecover[0]) <= 0.06f,
             calibration, electricalBehaviourFlag, thermalRiseC, batteryPeakC);
 
     String humanLabel = gr ? "Συμπέρασμα για τη χρήση" : "Continued-use conclusion";
@@ -15330,7 +15330,6 @@ private void lab14LogSave(
         SharedPreferences p,
         boolean[] variabilityDetected,
         boolean[] collapseRisk,
-        boolean smartSwelling,
         boolean[] calibrationDrift,
         boolean batteryAuthenticitySuspicion,
         boolean partial,
@@ -15378,7 +15377,7 @@ private void lab14LogSave(
             p.edit()
                     .putBoolean("lab14_unstable_measurement", variability)
                     .putBoolean("lab14_collapse_risk", collapse)
-                    .remove("lab14_swelling_risk").putBoolean("lab14_stress_proxy_flag", smartSwelling)
+                    .remove("lab14_swelling_risk").remove("lab14_stress_proxy_flag")
                     .remove("lab14_calibration_drift").putBoolean("lab14_gauge_discrepancy_proxy", calibration)
                     .putBoolean("lab14_battery_auth_suspect", batteryAuthenticitySuspicion)
                     // Persist the same independent thermal/electrical observations
@@ -16933,8 +16932,6 @@ if (!lab14_systemLimited[0] &&
 // ADVANCED DETECTORS
 // ----------------------------------------------------
 
-int swellingScore = 0;
-
 // ----------------------------------------------------
 // VOLTAGE DROP / RECOVERY WARNING: COMBINED EVIDENCE
 // Preserve the original 2-of-3 evidence threshold. A low
@@ -16947,82 +16944,13 @@ if (!lab14_systemLimited[0] && hasSag) {
             finalSag, voltageRecovery[0], internalResistance[0]);
 }
 
-// ----------------------------------------------------
-// ESR + TEMP RISE (FINAL)
-// ----------------------------------------------------
-
-if (!lab14_systemLimited[0] &&
-    !Float.isNaN(internalResistance[0]) &&
-    !Float.isNaN(tempStart) &&
-    !Float.isNaN(lab14TempPeak)) {
-
-    float tempRise =
-            lab14TempPeak - tempStart;
-
-    boolean highESR =
-            internalResistance[0] > 0.12f &&
-            internalResistance[0] < 0.30f;
-
-    boolean highThermal =
-            tempRise > 4f &&
-            tempRise < 25f;
-
-    if (highESR && highThermal) {
-        swellingScore++;
-    }
-}
-
-// ----------------------------------------------------
-// THERMAL IMPEDANCE (FINAL)
-// ----------------------------------------------------
-
-if (!Float.isNaN(thermalImpedance[0]) &&
-    !lab14_systemLimited[0]) {
-
-    // moderate thermal impedance signal
-    if (thermalImpedance[0] > 0.35f)
-        swellingScore++;
-
-    // strong thermal impedance signal
-    if (thermalImpedance[0] > 0.60f)
-        swellingScore++;
-}
-
-
-// ----------------------------------------------------
-// HIGH TEMP UNDER LOAD CHECK (FINAL)
-// ----------------------------------------------------
-
+// Refresh the actual peak temperature reading without inventing a
+// swelling score from voltage, heat or resistance.
 float tempNowEngine = getBatteryTempEngineSafe();
-
-if (!Float.isNaN(tempNowEngine) &&
-    tempNowEngine > 0f) {
-
-    if (Float.isNaN(tempStart)) {
-        tempStart = tempNowEngine;
-    }
-
-    if (Float.isNaN(lab14TempPeak) ||
-        tempNowEngine > lab14TempPeak) {
-
+if (Float.isFinite(tempNowEngine) && tempNowEngine > 0f) {
+    if (Float.isNaN(tempStart)) tempStart = tempNowEngine;
+    if (Float.isNaN(lab14TempPeak) || tempNowEngine > lab14TempPeak) {
         lab14TempPeak = tempNowEngine;
-    }
-
-    float tempRise =
-            lab14TempPeak - tempStart;
-
-    if (!Float.isNaN(tempStart) &&
-        !Float.isNaN(lab14TempPeak) &&
-        !Float.isNaN(internalResistance[0]) &&
-        internalResistance[0] > 0f &&
-        !lab14_systemLimited[0]) {
-
-        // anomalous heat despite low ESR
-        if (tempRise > 6f &&
-            internalResistance[0] < 0.12f) {
-
-            swellingScore++;
-        }
     }
 }
 
@@ -17254,64 +17182,6 @@ if (!Float.isNaN(lab14TempPeak) &&
         health -= 10f;
     else if (lab14TempPeak > 45f)
         health -= 5f;
-}
-
-// ----------------------------------------------------
-// SMART SWELLING
-// ----------------------------------------------------
-
-float tempDelta =
-        (!Float.isNaN(tempStart) &&
-         !Float.isNaN(lab14TempPeak))
-                ? Math.max(
-                        0f,
-                        lab14TempPeak - tempStart
-                  )
-                : Float.NaN;
-
-float rMilli =
-        !Float.isNaN(internalResistance[0])
-                ? internalResistance[0] * 1000f
-                : Float.NaN;
-
-if (!Float.isNaN(rMilli) &&
-    (rMilli < 1f || rMilli > 400f)) {
-
-    rMilli = Float.NaN;
-}
-
-float currentSafe =
-        (!Float.isNaN(currentNow) &&
-         Math.abs(currentNow) > 50f)
-                ? currentNow
-                : Float.NaN;
-
-double drainSafe =
-        (!Double.isNaN(drainPercentPerHour) &&
-         drainPercentPerHour > 0)
-                ? drainPercentPerHour
-                : Double.NaN;
-
-boolean smartSwelling = false;
-
-if (hasSag &&
-    finalSag >= 0.06f &&
-    finalSag < 1.0f &&
-    validDrain &&
-    !lab14_systemLimited[0]) {
-
-    smartSwelling =
-            detectSwellingSmart(
-                    finalSag,
-                    tempDelta,
-                    currentSafe,
-                    rMilli,
-                    drainSafe
-            );
-}
-
-if (smartSwelling) {
-    health -= 10f;
 }
 
 // ----------------------------------------------------
@@ -17846,7 +17716,6 @@ lab14LogStressResult(
         endMah,
         lab14_systemLimited,
         collapseRisk,
-        smartSwelling,
         calibrationDrift
 );
 
@@ -17856,7 +17725,6 @@ lab14LogFinalScore(
         res.label,
         res.powerMw,
         collapseRisk,
-        smartSwelling,
         calibrationDrift,
         lab14_systemLimited,
         !partial && validDrain && !lab14Cancelled,
@@ -17877,7 +17745,6 @@ lab14LogSave(
         p,
         variabilityDetected,
         collapseRisk,
-        smartSwelling,
         calibrationDrift,
         false,
         partial,
@@ -19015,45 +18882,6 @@ private float estimateDynamicCurrentMilliAmp(
     }
 
     return currentMa;
-}
-
-// =====================================================
-// SMART SWELLING DETECTION (FIXED)
-// =====================================================
-private boolean detectSwellingSmart(
-        float sag,
-        float tempDelta,
-        float estimatedCurrentMa,
-        float rdynMilli, // 🔴 mΩ explicitly
-        double drainPercentPerHour
-) {
-
-    int score = 0;
-
-    // 1. High sag
-    if (!Float.isNaN(sag) && sag > 0.12f)
-        score++;
-
-    // 2. Thermal rise
-    if (!Float.isNaN(tempDelta) && tempDelta > 8f)
-        score++;
-
-    // 3. Resistance (mΩ)
-    if (!Float.isNaN(rdynMilli) && rdynMilli > 120f)
-        score++;
-
-    // 4. Drain instability
-    if (!Double.isNaN(drainPercentPerHour) &&
-        drainPercentPerHour > 40.0) {
-        score++;
-    }
-
-    // 5. High current stress
-    if (!Float.isNaN(estimatedCurrentMa) &&
-        estimatedCurrentMa > 2500f)
-        score++;
-
-    return score >= 3;
 }
 
 private void updateLab14LiveStats() {
@@ -26282,10 +26110,6 @@ private void lab17RunAuto() {
             lab14Records.getBoolean("lab14_collapse_risk", false);
     final boolean lab14GaugeDiscrepancy =
             lab14Records.getBoolean("lab14_gauge_discrepancy_proxy", false);
-    // Conservative independent signal; this is an experimental proxy, not
-    // proof of physical battery swelling.
-    final boolean lab14StressProxyFlag =
-            lab14Records.getBoolean("lab14_stress_proxy_flag", false);
     final boolean lab14ElectricalWarning =
             lab14Records.getBoolean("lab14_electrical_behaviour_warning", false);
     final boolean lab14StressThermalWarning =
@@ -26724,11 +26548,6 @@ final boolean fresh16 =
             logLabelWarnValue(gr ? "Ένδειξη στάθμης μπαταρίας" : "Battery gauge reading",
                     gr ? "Ασυμφωνία προς επιβεβαίωση" : "Possible discrepancy to verify");
         }
-        if (lab14StressProxyFlag) {
-            logLabelWarnValue(gr ? "Πρόσθετος δείκτης Lab 14A" : "Lab 14A proxy indicator",
-                    gr ? "Καταγράφηκε έμμεση ένδειξη προς επαλήθευση — όχι επιβεβαίωση φυσικής βλάβης"
-                       : "An indirect signal was flagged for verification — not proof of physical damage");
-        }
         if (lab14ElectricalWarning) {
             logLabelWarnValue(gr ? "Ηλεκτρική απόκριση Lab 14A" : "Lab 14A electrical response",
                     gr ? "Παρατηρήθηκε πρόσθετη ηλεκτρική ένδειξη προς επανέλεγχο"
@@ -26917,7 +26736,7 @@ final boolean fresh16 =
                 && !chargeEvaluation.unknownChargerWithSlowRate;
         Lab17CombinedConclusion.Decision conclusion = Lab17CombinedConclusion.evaluateDetailed(
                 gr, lab14StressClass, lab14Unstable,
-                lab14CollapseObserved, lab14GaugeDiscrepancy, lab14StressProxyFlag,
+                lab14CollapseObserved, lab14GaugeDiscrepancy, false,
                 lab14ElectricalWarning, lab14StressThermalWarning,
                 lab14ThermalRiseValid, chargeConcern, thermalConcern, completeCoverage);
         // The final plain-language verdict names the measured hot domains.
@@ -26947,7 +26766,7 @@ final boolean fresh16 =
                 Lab17SystemImpactVerdict.evaluate(
                         gr, lab14StressClass,
                         lab14CollapseObserved || lab14GaugeDiscrepancy
-                                || lab14StressProxyFlag || lab14ElectricalWarning,
+                                || lab14ElectricalWarning,
                         chargeConcern, lab17ChargingCoverage,
                         thermalConcern, lab17ThermalCoverage,
                         lab16OsThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE,
