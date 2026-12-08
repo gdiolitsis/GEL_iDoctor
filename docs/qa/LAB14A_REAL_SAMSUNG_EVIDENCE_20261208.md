@@ -44,3 +44,13 @@ Source: user-provided Firebase Test Lab instrumentation test log excerpts from m
 3. Prefer affected Galaxy A21s; compare with physical Exynos 850 model already identified.
 4. Capture stack traces or on-device UI outcome; do not infer fix from passing probe.
 5. Keep main and Google Play release untouched until verified.
+
+## Second-stage physical UI check (added later 2026-12-08)
+
+- New instrumentation class: `com.gel.cleaner.Lab14AAdvisoryPhysicalGateTest`.
+- Starts actual `ManualTestsActivity`, invokes its real second advisory popup, and uses UI Automator to click the real **Continue anyway** button.
+- On devices whose physical battery is outside 30-90% or charging, asserts that the continuation callback is *not* invoked and the Activity remains open. Logs `GEL_LAB14A_ADVISORY_QA`.
+- On devices already within 30-90% and unplugged, intentionally skips this rejection-path test rather than triggering stress unexpectedly. Such a skip is **not proof** of full Lab14A.
+- This test does not bypass safeguards, start full stress, or solve the original A21s issue; it independently validates the safe rejection behavior of the second popup.
+- AndroidX UI Automator dependency was added to `app/build.gradle`. Verify instrumentation compilation and then run *only this test class* on the physical Galaxy A13 before making any claim.
+- The standalone device probe class and this new UI class must be run separately using `--test-targets='class com.gel.cleaner.Lab14AAdvisoryPhysicalGateTest'` to avoid false assumptions that the previous passed 1/1 test includes the popup.
