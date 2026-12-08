@@ -1,0 +1,46 @@
+# LAB 14A — Physical Samsung Test Lab evidence, 2026-12-08
+
+Source: user-provided Firebase Test Lab instrumentation test log excerpts from matrix `matrix-h3adajzjqazoa` (8 Dec 2026). These are actual physical-device logs. Do not equate passing this probe with stress test success.
+
+## Physical Galaxy A12 — Android 12
+
+- Test outcome: Passed; 1/1 test case, runtime 6s.
+- `MANUFACTURER=samsung MODEL=SM-A125F DEVICE=a12 API=31 HARDWARE=mt6765`.
+- `level=100/100 temp_tenths_C=187 plugged=2`.
+- `counter_uAh=5000000 current_uA=-7 capacity_pct=100`.
+- Engine: `chargeNowMah=5000 source=BATTERY_MANAGER telemetryStatus=AVAILABLE mode=FULL_ACCESS currentMa=-0.007`.
+- Second engine snapshot: 5000mAh.
+- **Not Exynos 850**; physical MediaTek variant.
+
+## Physical Galaxy A13 — Android 14
+
+- Test outcome: Passed; 1/1 test case, runtime 7s.
+- `MANUFACTURER=samsung MODEL=SM-A135U DEVICE=a13 API=34 HARDWARE=exynos850`.
+- `level=100/100 temp_tenths_C=256 plugged=2`.
+- `counter_uAh=4577000 current_uA=-10 capacity_pct=100`.
+- Engine: `chargeNowMah=4577 source=BATTERY_MANAGER telemetryStatus=AVAILABLE mode=FULL_ACCESS currentMa=-0.01`.
+- Second engine snapshot: 4577mAh.
+- Physical Exynos 850 confirmed. Counter reads succeed **on this model/OS**, which does not establish support on A21s/older Samsung firmware.
+
+## Why these runs are not full LAB 14A acceptance
+
+- Both had `level=100` and `plugged=2` (AC power). `showLab14ConditionCheck` permits continuation only with 30%-90% battery and not charging.
+- Physical lab stress would require a properly conditioned device; bypassing these guards merely to force a test would invalidate acceptance.
+- Probe reads BatteryManager and engine snapshot; it does not navigate two warning dialogs or start CPU/GPU/memory stress.
+- Existing issue as reported by user's Galaxy A21s: tapping Start after both dialogs returns to app home. Still unverified root cause.
+
+## Independently identified source bug fixed in same branch
+
+- In `showLab14PreTestAdvisory` (second warning dialog), `float cpu = readCpuTempSafe()` auto-unboxed nullable `Float`.
+- Null would throw NPE on clicking Continue if CPU thermal sensor is inaccessible. Fixed to explicit nullable handling (null -> NaN) while preserving temperature gate for real readings.
+- Regression source contract added to `Lab14AStartupFailureContractTest`.
+- This plausible failure is **not confirmed as the actual A21s failure**, and the existing diagnostic stress-free test did not invoke this popup.
+- Candidate debug APK build GitHub Actions `48042688237` passed (artifact ID `16159581779`). Separate startup regression job `48042688314` was running at last check.
+
+## Acceptance prerequisites
+
+1. Confirm regression compilation and unit contract green.
+2. On appropriately conditioned *physical* handset, run full LAB 14A UI start and verify actual stress measurements/results.
+3. Prefer affected Galaxy A21s; compare with physical Exynos 850 model already identified.
+4. Capture stack traces or on-device UI outcome; do not infer fix from passing probe.
+5. Keep main and Google Play release untouched until verified.
