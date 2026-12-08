@@ -57,4 +57,24 @@ public final class Lab14AStartupFailureContractTest {
         assertTrue(s.contains("lab14Running = false"));
         assertTrue(s.contains("lab14StopAllStress()"));
     }
+    @Test public void advisoryContinueHandlesMissingCpuThermalSensorWithoutUnboxing() throws Exception {
+        Path path = Paths.get("app/src/main/java/com/gel/cleaner/ManualTestsActivity.java");
+        if (!Files.isRegularFile(path)) {
+            path = Paths.get("src/main/java/com/gel/cleaner/ManualTestsActivity.java");
+        }
+        String source = new String(Files.readAllBytes(path), StandardCharsets.UTF_8);
+        int start = source.indexOf("private void showLab14PreTestAdvisory(");
+        int end = source.indexOf("private void applyMaxBrightnessAndKeepOn(", start);
+        assertTrue("Lab14A advisory method not found", start >= 0 && end > start);
+        String advisory = source.substring(start, end);
+        assertFalse("Nullable CPU reading must not be auto-unboxed",
+                advisory.contains("float cpu = readCpuTempSafe();"));
+        assertTrue("CPU reading must use nullable Float",
+                advisory.contains("Float cpuReading = readCpuTempSafe();"));
+        assertTrue("Unavailable CPU sensor must become NaN",
+                advisory.contains("cpuReading != null ? cpuReading : Float.NaN"));
+        assertTrue("Missing CPU reading must not block the valid temperature gate",
+                advisory.contains("(Float.isNaN(cpu) || cpu < 60f)"));
+    }
+
 }
