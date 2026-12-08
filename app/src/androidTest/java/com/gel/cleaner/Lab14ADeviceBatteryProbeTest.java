@@ -58,10 +58,8 @@ public final class Lab14ADeviceBatteryProbeTest {
                 + " mode=" + snapshot.mode
                 + " currentMa=" + snapshot.currentMa);
 
-        if (rawCharge > 0) {
-            assertEquals("Positive hardware counter should normalize from uAh to mAh",
-                    rawCharge / 1000L, rawCharge / 1000L);
-        }
+        // Do not assume OEM and engine counters come from the same source.
+        // Compare raw and normalized readings in logs; no invented PASS/FAIL.
         // A missing charge counter is an observation, NOT test failure and NOT a
         // successful Lab14A execution. The raw and engine readings above are evidence.
         SystemClock.sleep(100);
