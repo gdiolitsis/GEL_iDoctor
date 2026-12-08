@@ -12,11 +12,11 @@ public final class Lab14HumanVerdictTest {
 
     @Test public void weakWithNormalThermalAndNoOtherFlagsCanContinueConditionally() {
         Lab14HumanVerdict.Decision d = goodWeak();
-        assertEquals(Lab14HumanVerdict.Tone.POSITIVE, d.tone);
-        assertTrue(d.message.contains("αυξημένη πτώση τάσης"));
+        assertEquals(Lab14HumanVerdict.Tone.CAUTION, d.tone);
+        assertTrue(d.message.startsWith("Η μπαταρία σου παρουσιάζει ενδείξεις φυσιολογικής φθοράς"));
         assertTrue(d.message.contains("Μπορείς να συνεχίσεις"));
         assertTrue(d.message.contains("εφόσον"));
-        assertTrue(d.message.contains("Δεν προκύπτει προς το παρόν ανάγκη αντικατάστασης"));
+        assertTrue(d.message.contains("όχι απαίτηση αυτού του τεστ"));
         assertTrue(d.message.contains("ενδείξεις φυσιολογικής φθοράς"));
     }
 
@@ -109,8 +109,8 @@ public final class Lab14HumanVerdictTest {
         assertTrue(normal.message.contains("εφόσον"));
         Lab14HumanVerdict.Decision en = Lab14HumanVerdict.evaluate(false, "Weak",
                 true, false, false, false, false, false, 3f, 40f);
-        assertEquals(Lab14HumanVerdict.Tone.POSITIVE, en.tone);
-        assertTrue(en.message.contains("You can continue normal use provided"));
+        assertEquals(Lab14HumanVerdict.Tone.CAUTION, en.tone);
+        assertTrue(en.message.contains("You can continue using it if"));
         assertFalse(en.message.contains("safe without conditions"));
     }
 }
