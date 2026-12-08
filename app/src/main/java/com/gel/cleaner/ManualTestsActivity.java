@@ -21307,7 +21307,10 @@ private void showLab14PreTestAdvisory(Runnable onContinue) {
 
         int percent = getBatteryPercentSafe();
         float temp = getBatteryTemperature();
-        float cpu = readCpuTempSafe();
+        // Some older Samsung kernels do not expose a readable CPU thermal sensor.
+        // Never auto-unbox a nullable Float: doing so crashed the advisory Continue path.
+        Float cpuReading = readCpuTempSafe();
+        float cpu = cpuReading != null ? cpuReading : Float.NaN;
         boolean charging = isDeviceCharging();
 
         boolean conditionsOk =
