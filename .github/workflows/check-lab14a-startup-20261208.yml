@@ -5,6 +5,7 @@ on:
       - 'app/src/main/java/com/gel/cleaner/ManualTestsActivity.java'
       - 'app/src/main/java/com/gel/cleaner/iDoctorEngine.java'
       - 'app/src/test/java/com/gel/cleaner/Lab14AStartupFailureContractTest.java'
+      - 'app/src/androidTest/java/com/gel/cleaner/Lab14ADeviceBatteryProbeTest.java'
       - '.github/workflows/check-lab14a-startup-20261208.yml'
 permissions:
   contents: read
@@ -31,4 +32,4 @@ jobs:
           set -euo pipefail
           sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
           bash tools/webrtc/fetch_promoted_webrtc.sh --production-only
-          ./gradlew :app:compileDebugJavaWithJavac :app:testDebugUnitTest --tests 'com.gel.cleaner.Lab14AStartupFailureContractTest' --no-daemon --console=plain
+          ./gradlew :app:compileDebugJavaWithJavac :app:compileDebugAndroidTestJavaWithJavac :app:testDebugUnitTest --tests 'com.gel.cleaner.Lab14AStartupFailureContractTest' --no-daemon --console=plain
