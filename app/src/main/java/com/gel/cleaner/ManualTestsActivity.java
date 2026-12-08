@@ -14092,16 +14092,22 @@ if (!isLab14BMode && lab14OptimalThreads <= 0) {
             idoctor.readBatterySnapshotLab();
 
     if (start == null) {
-        logError(gr
-                ? "Αποτυχία ανάγνωσης δεδομένων μπαταρίας"
-                : "Battery snapshot failed");
+        String reason = gr
+                ? "Δεν ήταν δυνατή η ανάγνωση των δεδομένων μπαταρίας. Το 14Α δεν ξεκίνησε."
+                : "Battery data could not be read. Lab 14A did not start.";
+        logError(reason);
+        new AlertDialog.Builder(this).setTitle("LAB 14A")
+                .setMessage(reason).setPositiveButton("OK", null).show();
         return;
     }
 
     if (start.chargeNowMah <= 0) {
-        logLabelValue(gr ? "Μετρητής φόρτισης" : "Charge counter",
-                gr ? "Μη διαθέσιμος — δεν πραγματοποιείται η παρούσα δοκιμή"
-                   : "Unavailable — this test cannot proceed");
+        String reason = gr
+                ? "Ο μετρητής φόρτισης της συσκευής δεν παρέχει έγκυρη τιμή. Το 14Α δεν ξεκίνησε και δεν αποθηκεύτηκε αποτέλεσμα."
+                : "This device does not provide a valid charge-counter reading. Lab 14A did not start; no result was saved.";
+        logWarn(reason + " (chargeNowMah=" + start.chargeNowMah + ")");
+        new AlertDialog.Builder(this).setTitle("LAB 14A")
+                .setMessage(reason).setPositiveButton("OK", null).show();
         return;
     }
 
@@ -14386,9 +14392,16 @@ startLab14SharedUI(durationSec, gr);
     lab14BoostActive = false;
     lab14SoftPhaseStarted = false;
 
-    logError(gr
-            ? "Σφάλμα LAB 14"
-            : "LAB 14 error");
+    android.util.Log.e("GEL_LAB14A", "Startup or stress initialization failed", t);
+    logError((gr ? "Σφάλμα LAB 14: " : "LAB 14 error: ")
+            + t.getClass().getSimpleName());
+    if (!isFinishing() && !isDestroyed()) {
+        new AlertDialog.Builder(this).setTitle("LAB 14A")
+                .setMessage(gr
+                        ? "Η δοκιμή διακόπηκε λόγω εσωτερικού σφάλματος. Δεν αποθηκεύτηκε αποτέλεσμα."
+                        : "The test stopped due to an internal error. No result was saved.")
+                .setPositiveButton("OK", null).show();
+    }
 }
 }
 
