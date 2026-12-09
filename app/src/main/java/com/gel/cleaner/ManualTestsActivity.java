@@ -14428,8 +14428,8 @@ android.util.Log.i("GEL_LAB14A", "STRESS_UI_STARTED: Lab14A session initialized"
 // or immediate safety verdict.
 private String lab14DisplayStressClass(String internalLabel, boolean gr) {
     if ("Critical".equals(internalLabel)) {
-        return gr ? "Αυξημένη πτώση τάσης — χρειάζεται διερεύνηση"
-                  : "Elevated voltage drop — further assessment needed";
+        return gr ? "Αυξημένη πτώση τάσης υπό φορτίο"
+                  : "Elevated voltage drop under load";
     }
     if ("Weak".equals(internalLabel)) {
         return gr ? "Ενδείξεις φυσιολογικής φθοράς"
@@ -14715,12 +14715,15 @@ if (voltageRecovery != null &&
             recLabel = "Weak";
         }
 
-        String text = String.format(
-                Locale.US,
-                "%.3f V (%s)",
-                rec,
-                recLabel
-        );
+        // A strong rebound need not return all the way to the initial voltage.
+        String recoveryDescription = "Strong".equals(recLabel)
+                ? (gr ? "ισχυρή ανάκαμψη, όχι απαραίτητα πλήρης επαναφορά"
+                      : "strong rebound, not necessarily full return")
+                : "Normal".equals(recLabel)
+                    ? (gr ? "μέτρια ανάκαμψη" : "moderate rebound")
+                    : (gr ? "μικρή ανάκαμψη" : "small rebound");
+        String text = String.format(Locale.US, "%.3f V (%s)",
+                rec, recoveryDescription);
 
         if ("Strong".equals(recLabel)) {
 
@@ -15040,173 +15043,7 @@ if (energyValid) {
 }
 
 // =====================================================
-// 🔴 OVERALL VERDICT — COMPARATIVE PHYSICS
-// A mildly weak sag alone must not classify the whole battery as weak
-// when power, resistance, thermal behaviour and safety indicators are normal.
-// =====================================================
-boolean normalAgeingPattern =
-        "Weak".equals(labelSafe) &&
-        !lab14_systemLimited[0] &&
-        collapseRisk != null &&
-        collapseRisk.length > 0 &&
-        !collapseRisk[0] &&
-        calibrationDrift != null &&
-        calibrationDrift.length > 0 &&
-        !calibrationDrift[0] &&
-        powerValid &&
-        res.powerMw >= 3500f &&
-        rValid &&
-        internalResistance[0] <= 0.090f &&
-        tempValid &&
-        !Float.isNaN(deltaTemp) &&
-        deltaTemp < 2.5f;
-
-// Preserve the observed Weak sag category even when other measurements
-// are reassuring. Reclassifying it as Normal contradicts the plain-language
-// wear message and wrongly turns yellow results green. The downstream
-// human verdict decides whether continued use is appropriate.
-
-// =====================================================
-// 🔴 RECOMMENDATION ENGINE (FINAL — PRIORITIZED)
-// =====================================================
-
-String recommendation;
-
-// 🔴 PRIORITY 1 — LIMITER
-if (lab14_systemLimited[0]) {
-
-    recommendation = gr
-            ? "Το κινητό περιόρισε την καταπόνηση, οπότε δεν έχουμε αρκετά στοιχεία για την μπαταρία. Αυτό δεν σημαίνει βλάβη ούτε απαιτεί άμεση επανάληψη. Αν αντιμετωπίζεις προβλήματα στην καθημερινή χρήση, ζήτησε τεχνικό έλεγχο."
-            : "The phone limited the workload, so there is not enough evidence to assess the battery. This does not establish a fault or require an immediate retest. Seek assessment if you have problems in everyday use.";
-
-// 🔴 PRIORITY 2 — NORMAL AGEING
-} else if (normalAgeingPattern) {
-
-    recommendation = gr
-            ? "Βρήκαμε σημάδια φυσιολογικής φθοράς, αλλά οι υπόλοιπες μετρήσεις της δοκιμής ήταν ικανοποιητικές. Δεν χρειάζεται επανάληψη ή αλλαγή μπαταρίας μόνο γι' αυτό. Αν δεν σε καλύπτει πια η αυτονομία της, η αντικατάσταση είναι δική σου επιλογή."
-            : "We found signs consistent with normal wear, but the other readings were satisfactory. This result alone calls for neither retesting nor replacement. If battery life no longer meets your needs, replacement is your choice.";
-
-// 🔴 PRIORITY 3 — CRITICAL
-} else if ("Critical".equals(labelSafe)) {
-
-    recommendation = gr
-            ? "Καταγράφηκε αυξημένη πτώση τάσης υπό φορτίο. Ακόμη και αν η μέτρηση επαναληφθεί, αυτό από μόνο του δεν σημαίνει ότι πρέπει να αλλάξεις μπαταρία. Δεν χρειάζεται δεύτερο τεστ μόνο γι' αυτή την ένδειξη. Ζήτησε τεχνικό έλεγχο αν υπάρχουν απρόσμενα σβησίματα, αστάθεια ή ασυνήθιστη θέρμανση."
-            : "Increased voltage sag under load. Even if repeated, this alone does not mean the battery must be replaced. No second stress test is needed for this finding alone. Seek technical assessment if there are unexpected shutdowns, instability or unusual heat.";
-
-// 🔴 PRIORITY 3 — WEAK
-} else if ("Weak".equals(labelSafe)) {
-
-    recommendation = gr
-            ? "Υπάρχουν ενδείξεις φυσιολογικής φθοράς. Αν δεν έχεις προβλήματα στην καθημερινή χρήση, δεν χρειάζεται να ξανακάνεις το τεστ ή να αλλάξεις μπαταρία εξαιτίας αυτού του αποτελέσματος. Αν η αυτονομία δεν σε καλύπτει, μπορείς να επιλέξεις αντικατάσταση."
-            : "Signs are consistent with normal wear. If everyday use is trouble-free, this result alone does not call for another test or battery replacement. If battery life no longer meets your needs, replacement is your choice.";
-
-// 🔴 PRIORITY 4 — CALIBRATION
-} else if (calibrationDrift != null && calibrationDrift.length > 0 && calibrationDrift[0]) {
-
-    recommendation = gr
-            ? "Η ένδειξη στάθμης φόρτισης δεν ήταν απόλυτα συνεπής. Δεν αποδεικνύει βλάβη ή ανάγκη αλλαγής μπαταρίας. Δεν χρειάζεται άλλη καταπόνηση μόνο γι' αυτό. Αν βλέπεις ξαφνικά άλματα στο ποσοστό ή σβησίματα, ζήτησε τεχνικό έλεγχο."
-            : "The charge-level indicator was inconsistent. That does not prove a battery fault or replacement need. No additional stress test is needed for this alone. Seek assessment if the percentage jumps suddenly or the phone shuts down unexpectedly.";
-
-// 🔴 PRIORITY 5 — UNKNOWN
-} else if ("Unknown".equals(labelSafe)) {
-
-    recommendation = gr
-            ? "Δεν έχουμε αρκετές αξιόπιστες μετρήσεις για συμπέρασμα. Αυτό δεν σημαίνει ότι η μπαταρία είναι χαλασμένη. Η επανάληψη είναι προαιρετική· αν αντιμετωπίζεις πρόβλημα στην καθημερινή χρήση, ζήτησε τεχνικό έλεγχο."
-            : "There are not enough reliable readings for a conclusion. This does not mean the battery is broken. Retesting is optional; seek assessment if you have everyday-use problems.";
-
-// 🔴 DEFAULT — NORMAL
-} else {
-
-    recommendation = gr
-            ? "Δεν εντοπίστηκε συγκεκριμένη ανωμαλία στις μετρήσεις της δοκιμής."
-            : "No abnormality was detected in the test readings.";
-}
-
-// ----------------------------------------------------
-// 🔴 OUTPUT LEVEL
-// ----------------------------------------------------
-String recLabel = gr ? "Σύσταση" : "Recommendation";
-
-if (lab14_systemLimited[0] || "Critical".equals(labelSafe)) {
-
-    logLabelWarnValue(recLabel, recommendation);
-
-} else if ("Weak".equals(labelSafe) ||
-           "Unknown".equals(labelSafe) ||
-           (calibrationDrift != null && calibrationDrift.length > 0 && calibrationDrift[0])) {
-
-    logLabelWarnValue(recLabel, recommendation);
-
-} else {
-
-    logLabelOkValue(recLabel, recommendation);
-}
-
-// =====================================================
-// FINAL SUMMARY (SAFE)
-// =====================================================
-
-String summary;
-
-if (lab14_systemLimited[0]) {
-
-    summary = gr
-            ? "Η συσκευή περιόρισε το φορτίο (BMS).\nΔεν είναι δυνατή αξιόπιστη εκτίμηση."
-            : "Device limited the load (BMS).\nReliable estimation is not possible.";
-
-} else if ("Unknown".equals(labelSafe)) {
-
-    summary = gr
-            ? "Ανεπαρκή δεδομένα για διάγνωση."
-            : "Insufficient data for diagnosis.";
-
-} else if (normalAgeingPattern) {
-
-    summary = gr
-            ? "Φυσιολογική φθορά: η μπαταρία ανταποκρίθηκε ικανοποιητικά, χωρίς ένδειξη ότι πρέπει να αλλαχτεί. Το ακριβές ποσοστό υγείας δεν μετρήθηκε."
-            : "Normal wear: the battery responded satisfactorily, with no established need for replacement. Exact battery health was not measured.";
-
-} else {
-
-    summary = "Critical".equals(labelSafe)
-            ? (gr
-                ? "Βρέθηκε μεγαλύτερη πτώση τάσης από το αναμενόμενο. Αυτό μόνο του δεν σημαίνει αλλαγή μπαταρίας ή ανάγκη δεύτερης καταπόνησης. Αν εμφανίζονται προβλήματα στη χρήση, ζήτησε τεχνικό έλεγχο."
-                : "Voltage dropped more than expected under load. This alone requires neither replacement nor another stress test. Seek assessment if you have everyday-use problems.")
-            : String.format(
-                    Locale.US,
-                    gr ? "Κατάσταση απόκρισης: %s" : "Response category: %s",
-                    lab14DisplayStressClass(labelSafe, gr)
-              );
-}
-
-// ----------------------------------------------------
-String summaryLabel =
-        gr ? "Σύνοψη" : "Summary";
-
-if (lab14_systemLimited[0] || "Critical".equals(labelSafe)) {
-
-    logLabelWarnValue(summaryLabel, summary);
-
-} else if ("Weak".equals(labelSafe) ||
-           "Unknown".equals(labelSafe) ||
-           (calibrationDrift != null && calibrationDrift.length > 0 && calibrationDrift[0])) {
-
-    logLabelWarnValue(summaryLabel, summary);
-
-} else if ("Excellent".equals(labelSafe) ||
-           "Good".equals(labelSafe) ||
-           "Normal".equals(labelSafe)) {
-
-    logLabelOkValue(summaryLabel, summary);
-
-} else {
-
-    logLabelValue(summaryLabel, summary);
-}
-}
-
-// ============================================================
-// LAB 14 — LOG FINAL RESULT (FINAL — SAFE + CONSISTENT)
+// ONE HUMAN CONCLUSION PER RUN: All interpretation is performed below in\n// lab14LogFinalScore() via Lab14HumanVerdict. Keep voltage, thermal,\n// current and consumption readings above unchanged; do not emit separate\n// recommendation + summary for the same finding.\n}\n\n// ============================================================\n// LAB 14 — LOG FINAL RESULT (FINAL — SAFE + CONSISTENT)
 // ============================================================
 private void lab14LogFinalScore(
         boolean gr,
@@ -15250,32 +15087,12 @@ private void lab14LogFinalScore(
             calibrationDrift[0];
 
     // ----------------------------------------------------
-    // Experimental classification only: a short stress trial does not certify SoH.
-    String categoryText = lab14DisplayStressClass(lbl, gr)
-            + (gr ? " — αφορά μόνο αυτή τη δοκιμή, όχι τη συνολική υγεία της μπαταρίας"
-                  : " — this test only, not overall battery health");
-    if ("Critical".equals(lbl) || "Weak".equals(lbl)) {
-        logLabelWarnValue(condLabel, categoryText);
-    } else if ("Excellent".equals(lbl) || "Good".equals(lbl) || "Normal".equals(lbl)) {
-        logLabelOkValue(condLabel, categoryText);
-    } else {
-        logLabelValue(condLabel, categoryText);
-    }
-    if ("Critical".equals(lbl)) {
-        logLabelWarnValue(gr ? "Αυξημένη μεταβολή τάσης" : "Elevated voltage response",
-                gr ? "Η ένδειξη από μόνη της δεν σημαίνει αντικατάσταση ή δεύτερο τεστ. Αν υπάρχουν προβλήματα στην καθημερινή χρήση, ζήτησε τεχνικό έλεγχο."
-                   : "This reading alone requires neither replacement nor another test. Seek assessment if everyday-use symptoms occur.");
-    }
-
-    // ----------------------------------------------------
+    // The assessed response category already appears beside the numeric sag.\n    // Do not repeat it or issue a second replacement/retest recommendation here.\n\n    // ----------------------------------------------------
     // 🔴 COLLAPSE
     // ----------------------------------------------------
     if (collapse) {
         logLabelWarnValue(gr ? "Πειραματική ένδειξη απότομης πτώσης τάσης" : "Experimental voltage-drop flag",
                 gr ? "Παρατηρήθηκε μοτίβο — απαιτείται επαλήθευση" : "Pattern flagged — verification required");
-    } else {
-        logLabelOkValue(gr ? "Πειραματική ένδειξη απότομης πτώσης τάσης" : "Experimental voltage-drop flag",
-                gr ? "Δεν καταγράφηκε τέτοιο μοτίβο στη δοκιμή" : "No such pattern recorded in this trial");
     }
 
     // ----------------------------------------------------
@@ -15288,20 +15105,7 @@ private void lab14LogFinalScore(
                    : "Charge indicator was inconsistent — not proof of a fault and no retest required. Seek assessment if percentage jumps occur.");
     }
 
-    // ----------------------------------------------------
-    // 🔴 SYSTEM LIMIT
-    // ----------------------------------------------------
-    if (limiter) {
-
-        logLabelWarnValue(
-                gr ? "Περιορισμός συστήματος" : "System limitation",
-                gr
-                        ? "Παρατηρήθηκε περιορισμός φορτίου — αιτία μη επιβεβαιωμένη"
-                        : "Load limitation observed — cause unverified"
-        );
-    }
-
-    // Human-readable verdict is separate from the experimental sag class.
+    // System limitation is reported once as a measurement-status observation.\n\n    // Human-readable verdict is separate from the experimental sag class.
     // A green value is allowed only when the full run and independent
     // electrical/thermal flags support routine continued use.
     Lab14HumanVerdict.Decision humanVerdict = Lab14HumanVerdict.evaluate(
@@ -15429,11 +15233,7 @@ private void lab14LogSave(
 
     } else {
 
-        logWarn(gr
-                ? "Η εκτέλεση δεν αποθηκεύτηκε (partial / limiter / invalid run)."
-                : "Run not saved (partial / limiter / invalid run).");
-
-        logLabelWarnValue(
+        logLabelValue(
                 gr ? "Αποθήκευση αποτελέσματος"
                         : "Result storage",
                 gr ? "Δεν αποθηκεύτηκε"
@@ -16285,13 +16085,9 @@ if (invalidStructure) {
 
     logLine();
 
-    logWarn(gr
-            ? "Μη έγκυρα δεδομένα"
-            : "Invalid data");
-
-    logWarn(gr
-            ? "Λείπουν βασικά στοιχεία τάσης"
-            : "Missing core voltage data");
+    logLabelValue(gr ? "Κατάσταση μέτρησης" : "Measurement status",
+            gr ? "Ανεπαρκή στοιχεία τάσης — δεν εξάγεται συμπέρασμα"
+               : "Missing voltage evidence — no conclusion available");
 
     logLine();
 
@@ -16300,17 +16096,8 @@ if (invalidStructure) {
 
     runOnUiThread(() -> {
 
-        logLabelWarnValue(
-                gr ? "Τελικό αποτέλεσμα" : "Final verdict",
-                gr ? "Ανεπαρκή δεδομένα"
-                   : "Insufficient data"
-        );
-
-        logLabelWarnValue(
-                gr ? "Κατάσταση μπαταρίας" : "Battery status",
-                gr ? "Δεν είναι δυνατή η εκτίμηση"
-                   : "Estimation not possible"
-        );
+        // The single measurement-status entry above is sufficient;
+        // avoid repeating missing data as a battery-health judgement.
     });
 
     // 🔴 PHASE END (CRITICAL)
@@ -17492,165 +17279,7 @@ runOnUiThread(() -> {
 });
 
 // ------------------------------------------------
-// FAST STRESS (READ-ONLY INFO)
-// ------------------------------------------------
-
-if (hasSag &&
-    validDrain &&
-    !lab14_systemLimited[0]) {
-
-    String sagText =
-        String.format(
-            Locale.US,
-            "%.3f V",
-            finalSag
-        );
-
-    if (finalSag >= 0.080f) {
-        logLabelWarnValue(gr ? "Γρήγορη δοκιμή καταπόνησης" : "Fast stress test",
-                "Sag=" + sagText);
-    } else {
-        logLabelOkValue(gr ? "Γρήγορη δοκιμή καταπόνησης" : "Fast stress test",
-                "Sag=" + sagText);
-    }
-
-
-    if (finalSag > 0.18f) {
-
-        logLabelWarnValue(
-            gr ? "Διάγνωση":"Diagnosis",
-            gr
-              ? "Μετρήθηκε έντονη πτώση τάσης κατά την καταπόνηση"
-              : "A substantial voltage drop was measured under load"
-        );
-
-    } else if (finalSag > 0.10f) {
-
-        logLabelWarnValue(
-            gr ? "Διάγνωση":"Diagnosis",
-            gr
-              ? "Μετρήθηκε αυξημένη πτώση τάσης κατά την καταπόνηση"
-              : "An increased voltage drop was measured under load"
-        );
-
-    } else {
-
-        logLabelOkValue(
-            gr ? "Διάγνωση":"Diagnosis",
-            gr
-              ? "Δεν εντοπίστηκε ανωμαλία"
-              : "No abnormal sag detected"
-        );
-    }
-
-} else {
-
-    logLabelWarnValue(
-        gr ? "Γρήγορη δοκιμή καταπόνησης"
-           : "Fast stress test",
-        gr
-          ? "Ανεπαρκή δεδομένα"
-          : "Insufficient data"
-    );
-}
-                           
-// =====================================================
-// 🔴 STRUCTURAL INTEGRITY (FINAL — SAG BASED ONLY)
-// =====================================================
-
-if (hasSag &&
-    validDrain &&
-    !lab14_systemLimited[0] &&
-    finalSag >= 0.02f &&
-    finalSag < 1.0f) {
-
-    String siText;
-
-    if (finalSag < 0.05f) {
-
-        siText = gr
-                ? "Μικρή πτώση τάσης κατά τη δοκιμή"
-                : "Small voltage drop during the test";
-
-        logLabelOkValue(
-                gr ? "Έμμεση απόκριση τάσης"
-                   : "Indirect voltage response",
-                siText
-        );
-
-    } else if (finalSag < 0.12f) {
-
-        siText = gr
-                ? "Μέτρια πτώση τάσης κατά τη δοκιμή"
-                : "Moderate voltage drop during the test";
-
-        logLabelOkValue(
-                gr ? "Έμμεση απόκριση τάσης"
-                   : "Indirect voltage response",
-                siText
-        );
-
-    } else {
-
-        siText = gr
-                ? "Αυξημένη πτώση τάσης κατά τη δοκιμή"
-                : "Increased voltage drop during the test";
-
-        logLabelWarnValue(
-                gr ? "Έμμεση απόκριση τάσης"
-                   : "Indirect voltage response",
-                siText
-        );
-    }
-
-} else {
-
-    logLabelWarnValue(
-            gr ? "Έμμεση απόκριση τάσης"
-               : "Indirect voltage response",
-            gr
-                    ? "Ανεπαρκή δεδομένα"
-                    : "Insufficient data"
-    );
-}
-
-// =====================================================
-// BATTERY BEHAVIOUR (FINAL SAFE)
-// =====================================================
-
-if (!hasSag || !validDrain || lab14_systemLimited[0]) {
-
-    logLabelWarnValue(
-            gr ? "Συμπεριφορά μπαταρίας"
-               : "Battery behaviour",
-            gr
-                    ? "Ανεπαρκή δεδομένα"
-                    : "Insufficient data"
-    );
-
-} else if (res.batteryBehaviourWarning) {
-
-    logLabelWarnValue(
-            gr ? "Συμπεριφορά μπαταρίας"
-               : "Battery behaviour",
-            gr
-                    ? "Ασυνήθιστη ηλεκτρική συμπεριφορά κατά τη φόρτιση / εκφόρτιση"
-                    : "Abnormal electrical behaviour detected during load / recovery"
-    );
-
-} else {
-
-    logLabelOkValue(
-            gr ? "Συμπεριφορά μπαταρίας"
-               : "Battery behaviour",
-            gr
-                    ? "Δεν καταγράφηκε πρόσθετη ηλεκτρική ανωμαλία στις ελεγχόμενες ενδείξεις"
-                    : "No additional electrical anomaly was recorded in the checked indicators"
-    );
-}
-
-// ------------------------------------------------
-// PARTIAL / FULL MODE DECISION
+// FAST STRESS: The sag is reported once, with its measured value and category,\n// in lab14LogStressResult(). Do not repeat that finding in early logs.\n\n// =====================================================\n// BATTERY BEHAVIOUR — retain only independent abnormal evidence.\n// The human verdict covers normal or insufficient battery-response findings.\nif (res.batteryBehaviourWarning && hasSag && validDrain && !lab14_systemLimited[0]) {\n    logLabelWarnValue(gr ? "Πρόσθετη ηλεκτρική ένδειξη" : "Additional electrical observation",\n            gr ? "Καταγράφηκε ασυνήθιστη συμπεριφορά κατά την καταπόνηση"\n               : "Unusual electrical behaviour observed during stress");\n}\n\n// ------------------------------------------------\n// PARTIAL / FULL MODE DECISION
 // ------------------------------------------------
 
 lowConfidence =
@@ -17672,11 +17301,6 @@ if (partial) {
             lab14Conf
     );
 
-    if (lab14_systemLimited[0]) {
-        logWarn(gr
-                ? "Η μέτρηση έγινε με περιορισμό από το σύστημα. Το αποτέλεσμα είναι ενδεικτικό."
-                : "System limiter detected. Result is indicative.");
-    }
 }
 
 // ------------------------------------------------
@@ -21288,55 +20912,16 @@ private void lab14LogPartialMode(
         boolean[] lab14_systemLimited,
         Lab14Engine.ConfidenceResult conf
 ) {
-
-    if (!lab14_systemLimited[0] && validDrain) return;
-
-    appendHtml("<br>");
-    logLine();
-
-    logWarn(gr
-            ? "Περιορισμένη διάγνωση"
-            : "Limited diagnostic mode");
-
-    logLine();
-
+    // One technical status only. The human verdict explains the consequence.
     if (lab14_systemLimited[0]) {
-
-        logWarn(gr
-                ? "Ανιχνεύθηκε περιορισμός ρεύματος από το σύστημα (BMS / thermal / vendor limiter)."
-                : "System current limiting detected (BMS / thermal / vendor limiter).");
-
+        logLabelValue(gr ? "Κατάσταση μέτρησης" : "Measurement status",
+                gr ? "Η καταπόνηση περιορίστηκε από το Android"
+                   : "Android limited the workload");
+    } else if (!validDrain) {
+        logLabelValue(gr ? "Κατάσταση μέτρησης" : "Measurement status",
+                gr ? "Η κατανάλωση δεν μπορούσε να επαληθευτεί"
+                   : "Discharge evidence could not be verified");
     }
-
-    if (!validDrain) {
-
-        logWarn(gr
-                ? "Η κατανάλωση δεν ήταν επαρκής για πλήρη ανάλυση."
-                : "Drain rate not sufficient for full analysis.");
-
-    }
-
-    if (conf != null && conf.percent < 60) {
-
-        logWarn(gr
-                ? "Η στατιστική αξιοπιστία είναι χαμηλή."
-                : "Statistical confidence is low.");
-
-    }
-
-    logInfo(gr
-            ? "Η πλήρης εκτίμηση υγείας μπαταρίας δεν είναι διαθέσιμη σε αυτό το run."
-            : "Full battery health estimation not available for this run.");
-
-    logInfo(gr
-            ? "Τα ηλεκτρικά και θερμικά ευρήματα παραμένουν ενδεικτικά."
-            : "Electrical and thermal findings remain indicative.");
-
-    logInfo(gr
-            ? "Συνιστάται επανάληψη με φόρτιση 30–90%, χωρίς φόρτιση και σε φυσιολογική θερμοκρασία."
-            : "Repeat test at 30–90% battery, not charging, normal temperature.");
-
-    logLine();
 }
 
 // ------------------------------------------------------------
@@ -21386,275 +20971,39 @@ private void lab14LogReliabilitySummary(
         boolean[] lab14_systemLimited,
         Lab14Engine.ConfidenceResult conf
 ) {
-
-    int runs = getLab14RunCount();
-
-    appendHtml("<br>");
-    
-    logOk(gr
-            ? "Αξιοπιστία διάγνωσης"
-            : "Diagnostic reliability");
-
-    logLine();
-
-
-// =====================================================
-// LIMITER DETECTED
-// =====================================================
-
-if (lab14_systemLimited[0]) {
-
-    logLabelWarnValue(
-            gr ? "Περιορισμός συστήματος"
-               : "System limited",
-            gr
-                    ? "Εντοπίστηκε περιορισμός BMS"
-                    : "BMS current limiting detected"
-    );
-
-    logWarn(gr
-            ? "Η μέτρηση έγινε με περιορισμό από το σύστημα. Το αποτέλεσμα είναι ενδεικτικό."
-            : "Measurement affected by system limiter. Result is indicative.");
-
-}
-
-    // =====================================================
-    // CURRENT RUN STATUS
-    // =====================================================
-
+    // Execution reliability is not battery health. Keep the stored counter
+    // and any genuinely comparable runs, but never demand 3 tests.
     boolean validRun = validDrain && !lab14_systemLimited[0];
-
+    int runs = getLab14RunCount();
+    appendHtml("<br>");
+    logLine();
+    logInfo(gr ? "Αξιοπιστία εκτέλεσης 14Α" : "Lab 14A execution reliability");
+    logLine();
     if (validRun) {
-
-    logLabelOkValue(
-            gr ? "Έγκυρη εκτέλεση"
-               : "Valid run",
-            gr ? "Ναι" : "Yes"
-    );
-
-} else {
-
-    logLabelValue(
-            gr ? "Έγκυρη εκτέλεση" : "Valid run",
-            gr ? "ΟΧΙ — ανεπαρκή δεδομένα" : "NO — insufficient evidence"
-    );
-
-}
-
-// =====================================================
-// LIMITER
-// =====================================================
-
-if (lab14_systemLimited[0]) {
-
-    logLabelWarnValue(
-            gr ? "Περιορισμός συστήματος"
-               : "System limited",
-            gr
-                    ? "Το BMS περιόρισε την κατανάλωση"
-                    : "BMS current limiting detected"
-    );
-
-    logWarn(gr
-            ? "Η μέτρηση έγινε με περιορισμό από το σύστημα. Το αποτέλεσμα είναι ενδεικτικό."
-            : "System limiter detected. Result is indicative.");
-
-}
-
-// =====================================================
-// STORED RUNS (always show)
-// =====================================================
-
-logLabelOkValue(
-        gr ? "Καταγεγραμμένες έγκυρες εκτελέσεις"
-           : "Stored valid runs",
-        String.valueOf(runs)
-);
-
-    // =====================================================
-    // CONSISTENCY
-    // =====================================================
-
-    int consistency = -1;
-int validRunsForConsistency = 0;
-Lab14Engine.ConfidenceTier tier = null;
-
-if (conf != null) {
-    consistency = conf.percent;
-    validRunsForConsistency = conf.validRuns;
-    tier = conf.tier;
-}
-
-    // =====================================================
-// CONSISTENCY / TIER (only if >=2 runs)
-// =====================================================
-
-if (consistency >= 0 && validRunsForConsistency >= 2) {
-
-    String tierLabel = "";
-
-    if (tier != null) {
-
-        switch (tier) {
-
-            case PRELIMINARY:
-                tierLabel = gr ? "Προκαταρκτική" : "Preliminary";
-                break;
-
-            case MEDIUM:
-                tierLabel = gr ? "Μεσαία" : "Medium";
-                break;
-
-            case HIGH:
-                tierLabel = gr ? "Υψηλή" : "High";
-                break;
-
-            default:
-                tierLabel = gr ? "Άγνωστη" : "Unknown";
+        logLabelOkValue(gr ? "Έγκυρη εκτέλεση" : "Valid run",
+                gr ? "Ναι" : "Yes");
+    } else {
+        logLabelValue(gr ? "Έγκυρη εκτέλεση" : "Valid run",
+                gr ? "Όχι — ανεπαρκή δεδομένα" : "No — insufficient evidence");
+    }
+    logLabelValue(gr ? "Καταγεγραμμένες έγκυρες εκτελέσεις"
+                     : "Stored valid runs", String.valueOf(runs));
+    // Comparability is reported only when the engine can actually compare runs.
+    if (validRun && conf != null && conf.validRuns >= 2) {
+        if (conf.percent >= 70f) {
+            logLabelOkValue(gr ? "Συνέπεια διαθέσιμων μετρήσεων"
+                               : "Consistency of recorded runs",
+                    gr ? "Καλή" : "Good");
+        } else if (conf.percent >= 50f) {
+            logLabelValue(gr ? "Συνέπεια διαθέσιμων μετρήσεων"
+                              : "Consistency of recorded runs",
+                    gr ? "Μέτρια" : "Moderate");
+        } else if (conf.percent >= 0f) {
+            logLabelValue(gr ? "Συνέπεια διαθέσιμων μετρήσεων"
+                              : "Consistency of recorded runs",
+                    gr ? "Υπάρχουν αποκλίσεις" : "Readings vary");
         }
     }
-
-}
-
-logLine();
-
-
-// =====================================================
-// CURRENT RUN INVALID
-// =====================================================
-
-if (!validRun) {
-
-    logLabelWarnValue(
-            gr ? "Εμπιστοσύνη" : "Confidence",
-            gr
-                    ? "Ενδεικτική (τρέχουσα εκτέλεση μη έγκυρη)"
-                    : "Indicative (current run not valid)"
-    );
-
-    logWarn(gr
-            ? "Η τρέχουσα εκτέλεση δεν καταχωρήθηκε ως έγκυρη."
-            : "Current run not valid.");
-
-    if (runs < 3) {
-
-        logWarn(gr
-                ? "Απαιτούνται 3 έγκυρες εκτελέσεις."
-                : "3 valid runs required.");
-
-    }
-
-    return;
-}
-
-
-// =====================================================
-// SKIP RUN COUNT IF CURRENT RUN LIMITED
-// =====================================================
-
-if (lab14_systemLimited[0]) {
-
-    logWarn(gr
-            ? "Η εκτέλεση επηρεάστηκε από limiter."
-            : "Run affected by limiter.");
-}
-
-
-// =====================================================
-// RUN COUNT CONFIDENCE
-// =====================================================
-
-if (runs <= 0) {
-
-    logLabelWarnValue(
-            gr ? "Εμπιστοσύνη" : "Confidence",
-            gr ? "Δεν υπάρχει ακόμη έγκυρη εκτέλεση"
-               : "No valid run yet"
-    );
-
-    logWarn(gr
-            ? "Απαιτούνται 3 έγκυρες εκτελέσεις, σε διαφορετικές ημέρες με παρόμοιες συνθήκες."
-            : "3 valid runs required, on different days under similar conditions.");
-
-    return;
-}
-
-
-else if (runs == 1) {
-
-    logLabelWarnValue(
-            gr ? "Εμπιστοσύνη" : "Confidence",
-            gr ? "Προκαταρκτική (1 έγκυρη εκτέλεση)"
-               : "Preliminary (1 valid run)"
-    );
-
-    logWarn(gr
-            ? "Απαιτούνται ακόμα 2 έγκυρες εκτελέσεις, σε διαφορετικές ημέρες με παρόμοιες συνθήκες."
-            : "2 more valid runs required, on different days under similar conditions.");
-
-    return;
-}
-
-
-else if (runs == 2) {
-
-    logLabelWarnValue(
-            gr ? "Εμπιστοσύνη" : "Confidence",
-            gr ? "Μεσαία (2 έγκυρες εκτελέσεις)"
-               : "Medium (2 valid runs)"
-    );
-
-    logWarn(gr
-            ? "Απαιτείται 1 ακόμα έγκυρη εκτελεση, σε διαφορετική ημέρα με παρόμοιες συνθήκες."
-            : "1 more valid run required, on different day under similar conditions.");
-
-    return;
-}
-
-
-// =====================================================
-// CONSISTENCY INFO
-// =====================================================
-
-if (consistency >= 70) {
-
-    logLabelOkValue(
-            gr ? "Πληροφορία" : "Info",
-            gr ? "Οι μετρήσεις είναι συνεπείς"
-               : "Measurements are consistent"
-    );
-
-    logOk(gr
-            ? "Οι εκτελέσεις έγιναν σε παρόμοιες συνθήκες."
-            : "Runs were performed under similar conditions.");
-
-}
-else if (consistency >= 50) {
-
-    logLabelOkValue(
-            gr ? "Πληροφορία" : "Info",
-            gr ? "Υπάρχουν μικρές διαφορές μεταξύ εκτελέσεων"
-               : "Minor variation between runs"
-    );
-
-    logOk(gr
-            ? "Μικρές αποκλίσεις θεωρούνται φυσιολογικές."
-            : "Small variations are normal.");
-
-}
-else {
-
-    logLabelWarnValue(
-            gr ? "Πληροφορία" : "Info",
-            gr ? "Μεγάλες αποκλίσεις μεταξύ εκτελέσεων"
-               : "Large deviation between runs"
-    );
-
-    logWarn(gr
-            ? "Οι εκτελέσεις έγιναν σε διαφορετικές συνθήκες με μεγάλες αποκλίσεις."
-            : "Runs were performed under different conditions with large deviation.");
-
-}
 }
 
 private int getLab14RunCount() {
