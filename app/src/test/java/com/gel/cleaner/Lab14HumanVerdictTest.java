@@ -72,7 +72,7 @@ public final class Lab14HumanVerdictTest {
                 assertFalse(d.message.contains("συζήτησε το ενδεχόμενο"));
                 assertTrue(d.message.contains(greek ? "δεν δικαιολογεί" : "does not"));
                 assertTrue(d.message.contains(greek
-                        ? "Αν έχει μειωθεί η αυτονομία και δεν σε ικανοποιεί"
+                        ? "Αν δεν σε ικανοποιεί η πεσμένη αυτονομία"
                         : "If battery life has declined and no longer meets your needs"));
             }
         }
