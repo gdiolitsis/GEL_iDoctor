@@ -84,15 +84,15 @@ public final class Lab14HumanVerdict {
                     "Βρήκαμε μεγάλη πτώση τάσης στην καταπόνηση. Δεν έχουμε επιβεβαιώσει επαρκή επαναφορά προς την αρχική τιμή, γι' αυτό δεν μπορώ να πω ότι αντέδρασε φυσιολογικά. Η ένδειξη μόνη της δεν σημαίνει υποχρεωτική αλλαγή μπαταρίας, ούτε χρειάζεται να επαναλάβεις την καταπόνηση. Αν αντιμετωπίζεις ξαφνικά σβησίματα, αστάθεια ή μεγάλη πτώση αυτονομίας, ζήτησε τεχνικό έλεγχο και συζήτησε το ενδεχόμενο αντικατάστασης.",
                     "Voltage dropped significantly under stress, without confirmed recovery close to its initial level. I cannot call this a normal response. This alone does not mandate battery replacement or another stress test. If you experience shutdowns, instability or markedly reduced battery life, seek technical assessment and consider whether replacement is appropriate.");
         }
-        if (Float.isFinite(thermalRiseC) && thermalRiseC >= 6.5f) {
-            return result(Tone.CAUTION, greek,
-                    "Η θερμοκρασία της μπαταρίας ανέβηκε αισθητά στη δοκιμή, χωρίς όμως να φτάσει σε υψηλή απόλυτη θερμοκρασία. Αυτή η μεταβολή από μόνη της δεν σημαίνει ότι υπάρχει βλάβη ή ότι χρειάζεται αντικατάσταση. Δεν χρειάζεται να ξανακάνεις καταπόνηση μόνο γι' αυτό. Αν παρατηρείς ασυνήθιστη ζέστη στην κανονική χρήση, ζήτησε τεχνικό έλεγχο.",
-                    "Battery temperature rose noticeably during stress, but the absolute temperature was not high. The rise alone does not establish a fault or need for replacement. No repeat stress test is needed for this alone. Seek assessment if the phone gets unusually hot during normal use.");
-        }
         if (!Float.isFinite(thermalRiseC) || thermalRiseC < -2f || thermalRiseC > 20f) {
             return result(Tone.NEUTRAL, greek,
                     "Πήραμε ηλεκτρικές μετρήσεις, αλλά δεν έχουμε αξιόπιστη εικόνα της αλλαγής θερμοκρασίας. Γι' αυτό δεν δίνουμε συνολική αξιολόγηση. Δεν σημαίνει ότι χρειάζεται αλλαγή μπαταρίας. Η επανάληψη είναι προαιρετική, όχι απαραίτητη· αν υπάρχει πρόβλημα στην καθημερινή χρήση, ζήτησε τεχνικό έλεγχο.",
                     "We recorded electrical readings, but the temperature change could not be assessed reliably, so we cannot give an overall assessment. This does not mean the battery needs replacing. Retesting is optional, not required; seek assessment if you have everyday-use problems.");
+        }
+        if (Float.isFinite(thermalRiseC) && thermalRiseC >= 6.5f) {
+            return result(Tone.CAUTION, greek,
+                    "Η θερμοκρασία της μπαταρίας ανέβηκε αισθητά στη δοκιμή, χωρίς όμως να φτάσει σε υψηλή απόλυτη θερμοκρασία. Αυτή η μεταβολή από μόνη της δεν σημαίνει ότι υπάρχει βλάβη ή ότι χρειάζεται αντικατάσταση. Δεν χρειάζεται να ξανακάνεις καταπόνηση μόνο γι' αυτό. Αν παρατηρείς ασυνήθιστη ζέστη στην κανονική χρήση, ζήτησε τεχνικό έλεγχο.",
+                    "Battery temperature rose noticeably during stress, but the absolute temperature was not high. The rise alone does not establish a fault or need for replacement. No repeat stress test is needed for this alone. Seek assessment if the phone gets unusually hot during normal use.");
         }
         if ("Weak".equals(stressClass)) {
             return result(Tone.POSITIVE, greek,
