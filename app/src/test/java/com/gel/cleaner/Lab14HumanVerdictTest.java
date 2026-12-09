@@ -26,13 +26,24 @@ public final class Lab14HumanVerdictTest {
                         false, false, false, false, 3f, 40f).tone);
     }
 
-    @Test public void independentConcernFlagsTakePriorityOverWeakClass() {
-        for (int i = 0; i < 4; i++) {
+    @Test public void actualElectricalConcernFlagsTakePriorityOverWeakClass() {
+        for (int i = 0; i < 3; i++) {
             Lab14HumanVerdict.Decision d = Lab14HumanVerdict.evaluate(true, "Weak",
-                    true, false, i == 0, i == 1, i == 2, i == 3, 3f, 40f);
+                    true, false, i == 0, false, i == 1, i == 2, 3f, 40f);
             assertEquals(Lab14HumanVerdict.Tone.CAUTION, d.tone);
             assertFalse(d.message.contains("Μπορείς να συνεχίσεις"));
         }
+    }
+
+    @Test public void legacySwellingProxyCannotAlterLab14aResult() {
+        Lab14HumanVerdict.Decision baseline = Lab14HumanVerdict.evaluate(true,
+                "Normal", true, false, false, false, false, false, 3f, 40f);
+        Lab14HumanVerdict.Decision oldFlag = Lab14HumanVerdict.evaluate(true,
+                "Normal", true, false, false, true, false, false, 3f, 40f);
+        assertEquals(baseline.tone, oldFlag.tone);
+        assertEquals(baseline.message, oldFlag.message);
+        assertFalse(oldFlag.message.contains("διόγκωση"));
+        assertFalse(oldFlag.message.contains("φούσκωμα"));
     }
 
     @Test public void elevatedTemperaturePreventsReassurance() {
@@ -106,11 +117,11 @@ public final class Lab14HumanVerdictTest {
         Lab14HumanVerdict.Decision normal = Lab14HumanVerdict.evaluate(true, "Normal",
                 true, false, false, false, false, false, 2f, 38f);
         assertEquals(Lab14HumanVerdict.Tone.POSITIVE, normal.tone);
-        assertTrue(normal.message.contains("εφόσον"));
+        assertFalse(normal.message.contains("διόγκωση"));
         Lab14HumanVerdict.Decision en = Lab14HumanVerdict.evaluate(false, "Weak",
                 true, false, false, false, false, false, 3f, 40f);
         assertEquals(Lab14HumanVerdict.Tone.POSITIVE, en.tone);
-        assertTrue(en.message.contains("You can continue normal use provided"));
+        assertTrue(en.message.contains("You can continue normal use"));
         assertFalse(en.message.contains("safe without conditions"));
     }
 }
