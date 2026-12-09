@@ -71,6 +71,9 @@ public final class Lab14HumanVerdictTest {
                 assertFalse(d.message.contains("consider whether replacement"));
                 assertFalse(d.message.contains("συζήτησε το ενδεχόμενο"));
                 assertTrue(d.message.contains(greek ? "δεν δικαιολογεί" : "does not"));
+                assertTrue(d.message.contains(greek
+                        ? "Αν έχει μειωθεί η αυτονομία και δεν σε ικανοποιεί"
+                        : "If battery life has declined and no longer meets your needs"));
             }
         }
         // Independent thermal/electrical flags continue to take precedence.
