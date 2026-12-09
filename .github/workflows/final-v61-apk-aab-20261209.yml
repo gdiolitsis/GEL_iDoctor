@@ -1,14 +1,14 @@
-name: GEL iDoctor v6.1 final candidate — signed APK and AAB
+name: GEL iDoctor v6.0 final candidate — signed APK and AAB
 on:
   push:
     branches: [main]
     paths:
-      - '.github/workflows/final-v61-apk-aab-20261209.yml'
+      - '.github/workflows/final-v6-apk-aab-20261209.yml'
 permissions:
   contents: read
   actions: read
 concurrency:
-  group: gel-final-v61-apk-aab-${{ github.ref }}
+  group: gel-final-v6-apk-aab-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   build-qa-v6:
@@ -79,7 +79,7 @@ jobs:
           cd functions
           npm ci
           npm test
-      - name: Build, align, sign and verify v6.1 release APK
+      - name: Build, align, sign and verify v6.0 release APK
         env:
           GH_TOKEN: ${{ github.token }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -94,7 +94,7 @@ jobs:
           attempt=1
           while true; do
             log="$RUNNER_TEMP/gel-gradle-qa-$attempt.log"
-            if ./gradlew -PgelQaVersionCode=87 -PgelQaVersionName=6.1 :app:assembleRelease --no-daemon --console=plain 2>&1 | tee "$log"; then break; fi
+            if ./gradlew -PgelQaVersionCode=87 -PgelQaVersionName=6.0 :app:assembleRelease --no-daemon --console=plain 2>&1 | tee "$log"; then break; fi
             if [ "$attempt" -ge 3 ] || ! grep -Eqi '(status code 429|HTTP 429|Too Many Requests|MavenArtifactFetcher|FileNotFoundException)' "$log"; then
               echo "Gradle failed; will not sign candidate" >&2
               exit 1
@@ -112,18 +112,18 @@ jobs:
             --ks "$RUNNER_TEMP/gel-qa-signing.jks" \
             --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_ALIAS_PASSWORD \
             --ks-key-alias "$KEY_ALIAS" \
-            --out "$out/GEL_iDoctor_v61_service_report_keyboard_QA.apk" "$out/gel-v6-aligned.apk"
-          "$tools/apksigner" verify --verbose "$out/GEL_iDoctor_v61_service_report_keyboard_QA.apk"
-          "$tools/zipalign" -c -v 4 "$out/GEL_iDoctor_v61_service_report_keyboard_QA.apk"
+            --out "$out/GEL_iDoctor_v6_service_report_keyboard_QA.apk" "$out/gel-v6-aligned.apk"
+          "$tools/apksigner" verify --verbose "$out/GEL_iDoctor_v6_service_report_keyboard_QA.apk"
+          "$tools/zipalign" -c -v 4 "$out/GEL_iDoctor_v6_service_report_keyboard_QA.apk"
           expected='73b2c36144a1c814c92fea0ee71a6be408c2f111db20bddea24f95ad958b0964'
-          actual="$("$tools/apksigner" verify --print-certs "$out/GEL_iDoctor_v61_service_report_keyboard_QA.apk" \
+          actual="$("$tools/apksigner" verify --print-certs "$out/GEL_iDoctor_v6_service_report_keyboard_QA.apk" \
             | awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print tolower($2); exit}')"
           if [ -z "$actual" ] || [ "$actual" != "$expected" ]; then
             echo "SIGNED_APK_CERTIFICATE_MISMATCH_OR_UNREADABLE" >&2
             exit 1
           fi
           echo "SIGNED_APK_CERTIFICATE=PASS"
-          "$tools/aapt2" dump badging "$out/GEL_iDoctor_v61_service_report_keyboard_QA.apk" > "$out/APK_BADGING.txt"
+          "$tools/aapt2" dump badging "$out/GEL_iDoctor_v6_service_report_keyboard_QA.apk" > "$out/APK_BADGING.txt"
           package_line="$(head -n 1 "$out/APK_BADGING.txt")"
           echo "APK_BADGING_PACKAGE_LINE: $package_line"
           [[ "$package_line" == package:* ]] || { echo "INVALID_BADGING"; exit 1; }
@@ -133,15 +133,15 @@ jobs:
           if [ "$code" != 87 ]; then echo "QA_V6_VERSION_CODE_INVALID: $code"; exit 1; fi
           [[ "$package_line" =~ versionName=\'([^\']+)\' ]] || { echo "MISSING_VERSION_NAME"; exit 1; }
           version_name="${BASH_REMATCH[1]}"
-          if [ "$version_name" != "6.1" ]; then echo "QA_V6_VERSION_NAME_INVALID: $version_name"; exit 1; fi
+          if [ "$version_name" != "6.0" ]; then echo "QA_V6_VERSION_NAME_INVALID: $version_name"; exit 1; fi
           echo "QA_V6_PACKAGE_VERSION: $code $version_name"
           echo "APK_PACKAGE_VERSION=PASS"
-          (cd "$out" && sha256sum GEL_iDoctor_v61_service_report_keyboard_QA.apk > SHA256SUMS)
+          (cd "$out" && sha256sum GEL_iDoctor_v6_service_report_keyboard_QA.apk > SHA256SUMS)
           git rev-parse HEAD > "$out/SOURCE_COMMIT"
           printf '%s\n' "$actual" > "$out/SIGNER_CERT_SHA256"
           rm -f "$out/gel-v6-aligned.apk"
           echo "SIGNED_QA_UPDATE_WITH_INSTALLED_CERTIFICATE=PASS"
-      - name: Build, sign and verify matching v6.1 AAB
+      - name: Build, sign and verify matching v6.0 AAB
         env:
           GH_TOKEN: ${{ github.token }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -150,24 +150,24 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ./gradlew -PgelQaVersionCode=87 -PgelQaVersionName=6.1 :app:bundleRelease --no-daemon --console=plain
+          ./gradlew -PgelQaVersionCode=87 -PgelQaVersionName=6.0 :app:bundleRelease --no-daemon --console=plain
           unsigned='app/build/outputs/bundle/release/app-release.aab'
           test -s "$unsigned"
           out="$RUNNER_TEMP/candidate-apk"
           jarsigner -keystore "$RUNNER_TEMP/gel-qa-signing.jks" \
             -storepass "$KEYSTORE_PASSWORD" -keypass "$KEY_ALIAS_PASSWORD" \
-            -signedjar "$out/GEL_iDoctor_v61_Service_Report_signed.aab" \
+            -signedjar "$out/GEL_iDoctor_v6_Service_Report_signed.aab" \
             "$unsigned" "$KEY_ALIAS"
-          jarsigner -verify -verbose -certs "$out/GEL_iDoctor_v61_Service_Report_signed.aab"
-          test -s "$out/GEL_iDoctor_v61_Service_Report_signed.aab"
+          jarsigner -verify -verbose -certs "$out/GEL_iDoctor_v6_Service_Report_signed.aab"
+          test -s "$out/GEL_iDoctor_v6_Service_Report_signed.aab"
           keytool -list -v -keystore "$RUNNER_TEMP/gel-qa-signing.jks" \
             -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" \
             | grep -F 'SHA256: 73:B2:C3:61:44:A1:C8:14:C9:2F:EA:0E:E7:1A:6B:E4:08:C2:F1:11:DB:20:BD:DE:A2:4F:95:AD:95:8B:09:64'
-          sha256sum "$out/GEL_iDoctor_v61_Service_Report_signed.aab" >> "$out/SHA256SUMS"
+          sha256sum "$out/GEL_iDoctor_v6_Service_Report_signed.aab" >> "$out/SHA256SUMS"
           rm -f "$RUNNER_TEMP/gel-qa-signing.jks"
           echo "AAB_SIGNED_AND_VERIFIED=PASS"
       - uses: actions/upload-artifact@v6
         with:
-          name: GEL_iDoctor_v61_final_candidate_APK_AAB
+          name: GEL_iDoctor_v6_final_candidate_APK_AAB
           path: ${{ runner.temp }}/candidate-apk
           retention-days: 30
