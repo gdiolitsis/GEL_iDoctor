@@ -9,7 +9,7 @@ import java.util.List;
 import static org.junit.Assert.*;
 
 /**
- * Regressions: HTML PDF must not discard per-value colors from Android Labs.
+ * Regressions: PDF must not discard per-value colors from Android Labs.
  * Plain report text remains byte-for-byte readable by other diagnostic Labs.
  */
 public final class GELServiceLogPdfColorTest {
@@ -129,23 +129,4 @@ public final class GELServiceLogPdfColorTest {
         assertTrue(src.contains("DEMO finished: no simulated results were stored"));
     }
 
-    @Test public void printableHtmlConsumesExactSourceColorsNotValueHeuristics() throws Exception {
-        Path p = Paths.get("app/src/main/java/com/gel/cleaner/ServiceReportActivity.java");
-        if (!Files.isRegularFile(p)) p = Paths.get("src/main/java/com/gel/cleaner/ServiceReportActivity.java");
-        String src = new String(Files.readAllBytes(p), StandardCharsets.UTF_8);
-        assertTrue(src.contains("GELServiceLog.getPdfRows()"));
-        assertTrue(src.contains("line.equals(pdfRow.text.trim())"));
-        assertTrue(src.contains("pdfValueCssClass(pdfRow.valueColor)"));
-        assertTrue(src.contains("escapeHtml(parts[0].trim())"));
-        assertTrue(src.contains("GELReportSourceLinks.escapeAndLinkify(parts.length > 1 ? parts[1].trim() : \"\")"));
-        assertTrue(src.contains(".value-ok{color:#0b7729"));
-        assertTrue(src.contains(".value-warn{color:#855700"));
-        assertTrue(src.contains(".value-err{color:#aa1630"));
-        assertTrue(src.contains(".value-info{color:#176293"));
-        assertTrue(src.contains("if (valueCss != null && line.contains(\":\"))"));
-        assertTrue(src.contains("pdfRow.valueStart >= 0"));
-        assertTrue(src.contains("escapeHtml(line.substring(0, pdfRow.valueStart))"));
-        assertTrue(src.contains("GELReportSourceLinks.escapeAndLinkify(line.substring(pdfRow.valueStart))"));
-        assertTrue(src.contains("|| \"#FFFFFF\".equalsIgnoreCase(screenColor)"));
-    }
 }
