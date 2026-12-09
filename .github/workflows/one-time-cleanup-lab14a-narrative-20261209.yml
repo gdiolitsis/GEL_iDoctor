@@ -1,0 +1,28 @@
+name: One-time cleanup merged Lab14A narrative branch
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/one-time-cleanup-lab14a-narrative-20261209.yml'
+permissions:
+  contents: write
+jobs:
+  delete-merged-branch:
+    if: github.repository == 'gdiolitsis/GEL_iDoctor' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete only the merged Lab14A narrative branch after verification
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected="6ad64dd1fb132b331b8e67308e8d82fd1b621c11"
+          branch='fix/lab14a-all-logs-single-verdict-20261209'
+          merged="$(gh api "repos/$GH_REPO/pulls/223" --jq .merged)"
+          head="$(gh api "repos/$GH_REPO/branches/$branch" --jq .commit.sha)"
+          test "$merged" = true
+          test "$head" = "$expected"
+          gh api -X DELETE "repos/$GH_REPO/git/refs/heads/$branch"
+          echo "DELETED_MERGED_LAB14A_BRANCH=$branch"
