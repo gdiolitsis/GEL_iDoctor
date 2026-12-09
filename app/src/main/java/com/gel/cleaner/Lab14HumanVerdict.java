@@ -66,8 +66,8 @@ public final class Lab14HumanVerdict {
 
         if (voltageDropFlag || electricalBehaviourFlag) {
             return result(Tone.CAUTION, greek,
-                    "Παρατήρησα ηλεκτρική αστάθεια κατά την καταπόνηση. Αυτό δεν αποδεικνύει ότι η μπαταρία χρειάζεται αντικατάσταση. Αν το κινητό παρουσιάζει προβλήματα στην καθημερινή χρήση, όπως ξαφνικά σβησίματα ή αστάθεια, ζήτησε τεχνικό έλεγχο για να διαπιστωθεί η αιτία και αν χρειάζεται αλλαγή μπαταρίας. Δεν χρειάζεται δεύτερη καταπόνηση μόνο γι' αυτή την ένδειξη.",
-                    "The stress test recorded electrical instability. This alone does not prove the battery needs replacing. If you have unexpected shutdowns or instability in everyday use, seek a technician's assessment to establish the cause and whether replacement is appropriate. A second stress test is not required for this reading alone.");
+                    "Παρατήρησα ηλεκτρική αστάθεια κατά την καταπόνηση. Αυτό δεν αποδεικνύει ότι η μπαταρία χρειάζεται αντικατάσταση. Αν το κινητό παρουσιάζει προβλήματα στην καθημερινή χρήση, όπως ξαφνικά σβησίματα ή αστάθεια, ζήτησε τεχνικό έλεγχο για να διαπιστωθεί η αιτία. Δεν χρειάζεται δεύτερη καταπόνηση μόνο γι' αυτή την ένδειξη.",
+                    "The stress test recorded electrical instability. This alone does not prove the battery needs replacing. If you have unexpected shutdowns or instability in everyday use, seek a technician's assessment to establish the cause. A second stress test is not required for this reading alone.");
         }
         if (gaugeDiscrepancyFlag) {
             return result(Tone.CAUTION, greek,
@@ -75,14 +75,17 @@ public final class Lab14HumanVerdict {
                     "The battery charge indicator was not fully consistent during this test. If it causes no problems in everyday use, you can disregard this measurement variation. Seek technical assessment if the percentage jumps suddenly or the phone unexpectedly shuts down. This finding alone does not require another stress test.");
         }
         if ("Critical".equals(stressClass)) {
+            // Experimental sag classification, NOT a confirmed battery fault.
+            // A rebound can be observed even if voltage did not return to baseline.
+            // Neither case alone warrants a replacement suggestion or retesting.
             if (voltageReturnedNearBaseline) {
-                return result(Tone.CAUTION, greek,
-                        "Βρήκαμε μεγάλη πτώση τάσης στην καταπόνηση, αλλά μετά το φορτίο η τάση επέστρεψε κοντά στην αρχική της τιμή. Αυτή είναι θετική ένδειξη ανάκαμψης, όχι απόδειξη ότι η μπαταρία είναι σαν καινούργια. Μπορείς να συνεχίσεις τη χρήση αν δεν παρουσιάζει προβλήματα. Δεν χρειάζεται δεύτερη καταπόνηση μόνο γι' αυτό· αν εμφανίζονται ξαφνικά σβησίματα ή αστάθεια, ζήτησε τεχνικό έλεγχο.",
-                        "Voltage dropped significantly under load but returned close to its initial reading afterwards. This is a positive recovery sign, not proof the battery is like new. You may continue using it if there are no problems. Another stress test is not needed for this alone; seek assessment if shutdowns or instability occur.");
+                return result(Tone.NEUTRAL, greek,
+                        "Στην καταπόνηση μετρήθηκε αυξημένη πτώση τάσης. Μετά το φορτίο η τάση επέστρεψε κοντά στην αρχική της τιμή. Η ένδειξη αυτή δεν αποδεικνύει βλάβη και δεν δικαιολογεί από μόνη της αντικατάσταση μπαταρίας ή νέο τεστ. Αν η συσκευή λειτουργεί κανονικά, δεν χρειάζεται κάποια ενέργεια. Αν υπάρχουν ξαφνικά σβησίματα ή αστάθεια στην καθημερινή χρήση, ζήτησε τεχνικό έλεγχο.",
+                        "The stress test recorded an elevated voltage drop. Voltage returned close to its initial level after the load. This finding alone does not establish a fault or justify battery replacement or another stress test. No action is needed if the phone works normally. Seek technical assessment if unexpected shutdowns or instability occur in daily use.");
             }
-            return result(Tone.CAUTION, greek,
-                    "Βρήκαμε μεγάλη πτώση τάσης στην καταπόνηση. Δεν έχουμε επιβεβαιώσει επαρκή επαναφορά προς την αρχική τιμή, γι' αυτό δεν μπορώ να πω ότι αντέδρασε φυσιολογικά. Η ένδειξη μόνη της δεν σημαίνει υποχρεωτική αλλαγή μπαταρίας, ούτε χρειάζεται να επαναλάβεις την καταπόνηση. Αν αντιμετωπίζεις ξαφνικά σβησίματα, αστάθεια ή μεγάλη πτώση αυτονομίας, ζήτησε τεχνικό έλεγχο και συζήτησε το ενδεχόμενο αντικατάστασης.",
-                    "Voltage dropped significantly under stress, without confirmed recovery close to its initial level. I cannot call this a normal response. This alone does not mandate battery replacement or another stress test. If you experience shutdowns, instability or markedly reduced battery life, seek technical assessment and consider whether replacement is appropriate.");
+            return result(Tone.NEUTRAL, greek,
+                    "Στην καταπόνηση μετρήθηκε αυξημένη πτώση τάσης. Η τάση ανέκαμψε μετά το φορτίο, χωρίς να επιβεβαιωθεί επιστροφή κοντά στην αρχική της τιμή. Αυτή η ένδειξη από μόνη της δεν αποδεικνύει βλάβη και δεν δικαιολογεί αντικατάσταση μπαταρίας ή νέο τεστ. Αν η συσκευή λειτουργεί κανονικά, δεν χρειάζεται κάποια ενέργεια. Αν εμφανίζονται ξαφνικά σβησίματα ή αστάθεια στην καθημερινή χρήση, ζήτησε τεχνικό έλεγχο.",
+                    "The stress test recorded an elevated voltage drop. Voltage recovered after the load, but a return close to the initial level was not confirmed. This finding alone does not establish a fault or justify battery replacement or another stress test. No action is needed if the phone works normally. Seek technical assessment if unexpected shutdowns or instability occur in daily use.");
         }
         if (!Float.isFinite(thermalRiseC) || thermalRiseC < -2f || thermalRiseC > 20f) {
             return result(Tone.NEUTRAL, greek,
