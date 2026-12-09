@@ -15070,8 +15070,6 @@ private void lab14LogFinalScore(
     logInfo(gr ? "Τελικό αποτέλεσμα" : "Final result");
     logLine();
 
-    String condLabel = gr ? "Πειραματική κατηγορία απόκρισης" : "Experimental stress-response category";
-
     // 🔴 SAFE LABEL
     String lbl =
             (label != null && !label.isEmpty())
