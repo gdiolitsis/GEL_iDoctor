@@ -1,0 +1,40 @@
+name: Play native symbols — AAB matching diagnostic artifact
+on:
+  pull_request:
+    paths:
+      - 'tools/play/**'
+      - '.github/workflows/play-native-symbols.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package-symbols:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+      - name: Install Android SDK and symbol inspection tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq binutils zip unzip
+          sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
+      - name: Fetch pinned WebRTC production and exact unstripped twin
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/webrtc/fetch_promoted_webrtc.sh --with-symbols
+      - name: Build diagnostic AAB — do not publish
+        run: ./gradlew -PgelQaVersionCode=90 -PgelQaVersionName=6.0 :app:bundleRelease --no-daemon --console=plain
+      - name: Build-ID verify and archive matching Play symbols
+        run: bash tools/play/package_native_symbols.sh app/build/outputs/bundle/release/app-release.aab build/play-native-symbols
+      - uses: actions/upload-artifact@v6
+        with:
+          name: gel-play-native-symbols-diagnostic
+          path: build/play-native-symbols/
+          retention-days: 30
