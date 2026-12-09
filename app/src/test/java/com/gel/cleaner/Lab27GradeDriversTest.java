@@ -87,6 +87,22 @@ public final class Lab27GradeDriversTest {
                 "THERMAL_HIGH_BATTERY,CHARGING_OVERHEAT"));
     }
 
+    @Test public void unavailableLab14aVoltageRecoveryNeverDowngradesCertification() {
+        // Lab 14A execution is still required by the certification gate.
+        // Its voltage-recovery submeasurement can be unavailable because of
+        // device or Android reporting limitations. It is not a failure.
+        assertTrue(Lab27CertificationGate.REQUIRED.contains("14A"));
+        List<Lab27GradeDrivers.Driver> drivers =
+                Lab27GradeDrivers.fromOperationalSnapshot(false, -1, null, false, false);
+        assertTrue(drivers.isEmpty());
+        assertEquals(100, Lab27FunctionGradePolicy.apply(drivers));
+        assertTrue(Lab27GradeDrivers.validEvidence("", 100, false, 0));
+        assertFalse(Lab27GradeDrivers.validEvidence(
+                "LAB14A_RECOVERY_UNASSESSABLE", 80, false, 0));
+        assertFalse(Lab27GradeDrivers.validEvidence(
+                "LAB14A_RECOVERY_MISSING", 80, false, 0));
+    }
+
     @Test public void sameBootAndFreshEvidenceAreRequired() {
         long nowWall = 1700000000000L, nowElapsed = 36000000L;
         assertTrue(Lab27GradeDrivers.freshEvidence(1,
