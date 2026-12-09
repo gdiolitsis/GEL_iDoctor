@@ -15093,6 +15093,7 @@ private void lab14LogSave(
         boolean partial,
         boolean[] lab14_systemLimited,
         float observedSagVolts,
+        float observedRecoveryVolts,
         double observedDrainMahPerHour,
         boolean electricalBehaviourWarning,
         float thermalRiseC,
@@ -15160,6 +15161,9 @@ private void lab14LogSave(
                             validDrain && Float.isFinite(observedSagVolts)
                                     && observedSagVolts > 0f
                                     ? observedSagVolts : -1f)
+                    .putFloat("lab14_stress_recovery_volts",
+                            validDrain && Lab14SagRecoveryAssessment.hasRecovery(observedRecoveryVolts)
+                                    ? observedRecoveryVolts : Float.NaN)
                     .putFloat("lab14_stress_drain_mah_per_hour",
                             validDrain && Double.isFinite(observedDrainMahPerHour)
                                     && observedDrainMahPerHour > 0d
@@ -17518,6 +17522,8 @@ lab14LogSave(
         partial,
         lab14_systemLimited,
         finalSag,
+        voltageRecovery != null && voltageRecovery.length > 0
+                ? voltageRecovery[0] : Float.NaN,
         // Same start/end CHARGE_COUNTER-derived drain rate shown in Lab 14A.
         (res.validDrain && res.durationMs > 0 && res.drainMah > 0)
                 ? (res.drainMah * 3600000.0) / res.durationMs
@@ -25923,6 +25929,8 @@ private void lab17RunAuto() {
     final String lab14StressClass =
             lab14Records.getString("lab14_stress_response_class", null);
     final float lab14SagVolts = lab14Records.getFloat("lab14_stress_sag_volts", -1f);
+    final float lab14RecoveryVolts = lab14Records.getFloat(
+            "lab14_stress_recovery_volts", Float.NaN);
     final float lab14DrainMahPerHour =
             lab14Records.getFloat("lab14_stress_drain_mah_per_hour", -1f);
     final float lab14Health = p.getFloat("lab14_health_score", -1f);
@@ -25938,6 +25946,21 @@ private void lab17RunAuto() {
     // Physical swelling cannot be inferred by Lab 14A.
     final boolean lab14ElectricalWarning =
             lab14Records.getBoolean("lab14_electrical_behaviour_warning", false);
+    // Interpret the same saved voltage evidence in Labs 14A and 17.
+    // The raw stress class remains unchanged in storage and technical logs.
+    final String lab14StressClassForCombination =
+            Lab14SagRecoveryAssessment.hasSag(lab14SagVolts)
+                    && !Lab14SagRecoveryAssessment.hasRecovery(lab14RecoveryVolts)
+                    ? "Unknown"
+                    : Lab14SagRecoveryAssessment.largeSagWithIncompleteRecovery(
+                            lab14SagVolts, lab14RecoveryVolts)
+                        ? "Critical"
+                        : Lab14SagRecoveryAssessment.recoveredNearInitial(
+                                lab14SagVolts, lab14RecoveryVolts)
+                                && !lab14CollapseObserved
+                                && !lab14GaugeDiscrepancy
+                                && !lab14ElectricalWarning
+                            ? "Normal" : lab14StressClass;
     final boolean lab14StressThermalWarning =
             lab14Records.getBoolean("lab14_stress_thermal_warning", false);
     // Unknown for legacy runs: no guarantee that their stress-test thermal
@@ -26562,7 +26585,7 @@ final boolean fresh16 =
                 // positive overall charging assessment based on incomplete context.
                 && !chargeEvaluation.unknownChargerWithSlowRate;
         Lab17CombinedConclusion.Decision conclusion = Lab17CombinedConclusion.evaluateDetailed(
-                gr, lab14StressClass, lab14Unstable,
+                gr, lab14StressClassForCombination, lab14Unstable,
                 lab14CollapseObserved, lab14GaugeDiscrepancy, false,
                 lab14ElectricalWarning, lab14StressThermalWarning,
                 lab14ThermalRiseValid, chargeConcern, thermalConcern, completeCoverage);
@@ -26591,7 +26614,7 @@ final boolean fresh16 =
                 && lab16ThermalProfile.hasChipReading();
         Lab17SystemImpactVerdict.Decision systemConclusion =
                 Lab17SystemImpactVerdict.evaluate(
-                        gr, lab14StressClass,
+                        gr, lab14StressClassForCombination,
                         lab14CollapseObserved || lab14GaugeDiscrepancy
                                 || lab14ElectricalWarning,
                         chargeConcern, lab17ChargingCoverage,
