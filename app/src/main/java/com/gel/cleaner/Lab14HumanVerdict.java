@@ -26,7 +26,7 @@ public final class Lab14HumanVerdict {
             boolean fullValidRun,
             boolean systemLimited,
             boolean voltageDropFlag,
-            boolean swellingProxyFlag,
+            boolean swellingProxyFlag, // Legacy caller argument; deliberately ignored.
             boolean gaugeDiscrepancyFlag,
             boolean electricalBehaviourFlag,
             float thermalRiseC,
@@ -53,8 +53,8 @@ public final class Lab14HumanVerdict {
 
         if (veryHighAbsoluteTemp) {
             return new Decision(Tone.CAUTION, greek
-                    ? "Η μέγιστη θερμοκρασία της μπαταρίας ήταν υψηλή κατά τη δοκιμή. Άφησε τη συσκευή να κρυώσει πριν από νέα καταπόνηση. Αν παραμένει ασυνήθιστα θερμή ή επαναλαμβάνεται το εύρημα, ζήτησε τεχνικό έλεγχο. Σε διόγκωση, ασυνήθιστη οσμή ή έντονη υπερθέρμανση, διέκοψε τη χρήση."
-                    : "Battery temperature reached a high absolute value during this test. Let the device cool before further stress. Seek assessment if it remains unusually hot or the finding recurs. Stop use if there is swelling, unusual smell or severe overheating.");
+                    ? "Η μέγιστη θερμοκρασία της μπαταρίας ήταν υψηλή κατά τη δοκιμή. Άφησε τη συσκευή να κρυώσει πριν από νέα καταπόνηση. Αν παραμένει ασυνήθιστα θερμή ή επαναλαμβάνεται το εύρημα, ζήτησε τεχνικό έλεγχο."
+                    : "Battery temperature reached a high absolute value during this test. Let the device cool before further stress. Seek assessment if it remains unusually hot or the finding recurs.");
         }
 
         if (highAbsoluteTemp) {
@@ -63,11 +63,11 @@ public final class Lab14HumanVerdict {
                     : "Peak battery temperature was elevated. This does not establish wear; allow cooling and retest under comparable conditions. Seek technical assessment if it recurs or symptoms occur.");
         }
 
-        if ("Critical".equals(stressClass) || voltageDropFlag || swellingProxyFlag ||
+        if ("Critical".equals(stressClass) || voltageDropFlag ||
                 gaugeDiscrepancyFlag || electricalBehaviourFlag) {
             return new Decision(Tone.CAUTION, greek
-                    ? "Καταγράφηκαν ενδείξεις αυξημένης πτώσης τάσης ή ηλεκτρικής ασυνέπειας υπό φορτίο. Μία δοκιμή δεν αποδεικνύει βλάβη ή ανάγκη αντικατάστασης. Επανάλαβε σε συγκρίσιμες συνθήκες και ζήτησε τεχνική εκτίμηση αν το εύρημα επιμένει ή εμφανίζονται συμπτώματα. Αν υπάρχει πραγματική διόγκωση, ασυνήθιστη οσμή ή έντονη υπερθέρμανση, σταμάτησε τη χρήση."
-                    : "Increased voltage sag or electrical inconsistency was recorded under load. One test does not establish damage or a replacement need. Repeat under comparable conditions; seek assessment if the finding persists or symptoms occur. Stop use if there is actual swelling, unusual smell or severe overheating.");
+                    ? "Καταγράφηκαν ενδείξεις αυξημένης πτώσης τάσης ή ηλεκτρικής ασυνέπειας υπό φορτίο. Μία δοκιμή δεν αποδεικνύει βλάβη ή ανάγκη αντικατάστασης. Επανάλαβε σε συγκρίσιμες συνθήκες και ζήτησε τεχνική εκτίμηση αν το εύρημα επιμένει ή εμφανίζονται συμπτώματα."
+                    : "Increased voltage sag or electrical inconsistency was recorded under load. One test does not establish damage or a replacement need. Repeat under comparable conditions; seek assessment if the finding persists or symptoms occur.");
         }
 
         if (largeTempRise) {
@@ -84,12 +84,12 @@ public final class Lab14HumanVerdict {
 
         if ("Weak".equals(stressClass)) {
             return new Decision(Tone.POSITIVE, greek
-                    ? "Η μπαταρία σου παρουσιάζει ενδείξεις φυσιολογικής φθοράς, με αυξημένη πτώση τάσης υπό φορτίο. Στη συγκεκριμένη δοκιμή η θερμοκρασία και οι υπόλοιπες ηλεκτρικές ενδείξεις παρέμειναν σε αποδεκτά επίπεδα. Μπορείς να συνεχίσεις να τη χρησιμοποιείς κανονικά, εφόσον δεν παρουσιάζει υπερθέρμανση, διόγκωση, ασυνήθιστη οσμή ή απρόσμενες διακοπές λειτουργίας. Δεν προκύπτει προς το παρόν ανάγκη αντικατάστασης."
-                    : "Your battery showed elevated voltage sag under load, but this trial recorded no additional concerning electrical or thermal findings. You can continue normal use provided there is no overheating, swelling, unusual smell or unexpected shutdown. These findings do not establish an immediate need for replacement.");
+                    ? "Η μπαταρία σου παρουσιάζει ενδείξεις φυσιολογικής φθοράς, με αυξημένη πτώση τάσης υπό φορτίο. Στη συγκεκριμένη δοκιμή η θερμοκρασία και οι υπόλοιπες ηλεκτρικές ενδείξεις παρέμειναν σε αποδεκτά επίπεδα. Μπορείς να συνεχίσεις να τη χρησιμοποιείς κανονικά, εφόσον οι μετρήσεις της συγκεκριμένης δοκιμής δεν δείχνουν άλλο πρόβλημα. Δεν προκύπτει προς το παρόν ανάγκη αντικατάστασης."
+                    : "Your battery showed elevated voltage sag under load, but this trial recorded no additional concerning electrical or thermal findings. You can continue normal use based on the readings recorded in this trial. These findings do not establish an immediate need for replacement.");
         }
 
         return new Decision(Tone.POSITIVE, greek
-                ? "Η μπαταρία σου ανταποκρίθηκε φυσιολογικά στις μετρήσεις της συγκεκριμένης δοκιμής. Μπορείς να συνεχίσεις την κανονική χρήση, εφόσον δεν εμφανίζει υπερθέρμανση, διόγκωση, ασυνήθιστη οσμή ή ξαφνικά σβησίματα. Η δοκιμή δεν πιστοποιεί τη συνολική ασφάλεια ή το ποσοστό φθοράς της."
-                : "Your battery responded normally to the readings taken in this trial. You can continue normal use provided there is no overheating, swelling, unusual smell or unexpected shutdown. This test does not certify overall safety or the battery's state of health.");
+                ? "Η μπαταρία σου ανταποκρίθηκε φυσιολογικά στις μετρήσεις της συγκεκριμένης δοκιμής. Μπορείς να συνεχίσεις την κανονική χρήση, με βάση τις μετρήσεις της συγκεκριμένης δοκιμής. Η δοκιμή δεν πιστοποιεί τη συνολική ασφάλεια ή το ποσοστό φθοράς της."
+                : "Your battery responded normally to the readings taken in this trial. You can continue normal use based on the readings recorded in this trial. This test does not certify overall safety or the battery's state of health.");
     }
 }
