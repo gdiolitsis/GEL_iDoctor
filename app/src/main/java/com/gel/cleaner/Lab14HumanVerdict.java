@@ -93,10 +93,8 @@ public final class Lab14HumanVerdict {
         // users merely because sag crossed an experimental "Critical" band.
         // 35 mV near-baseline tolerance is an initial engineering criterion;
         // it must be calibrated across real devices before release.
-        boolean validSag = Float.isFinite(measuredSagVolts)
-                && measuredSagVolts >= 0.015f && measuredSagVolts < 1f;
-        boolean validRecovery = Float.isFinite(measuredRecoveryVolts)
-                && measuredRecoveryVolts >= 0.002f && measuredRecoveryVolts <= 1f;
+        boolean validSag = Lab14SagRecoveryAssessment.hasSag(measuredSagVolts);
+        boolean validRecovery = Lab14SagRecoveryAssessment.hasRecovery(measuredRecoveryVolts);
         if (validSag && !validRecovery) {
             return new Decision(Tone.NEUTRAL, greek
                     ? "Η πτώση τάσης καταγράφηκε, αλλά δεν μπόρεσα να μετρήσω την ανάκαμψη. Επανέλαβε το τεστ. Αν δεν μετρηθεί ξανά, μπορεί να οφείλεται στο λογισμικό ή στους περιορισμούς του Android. Αγνόησε αυτό το αποτέλεσμα μέτρησης."
@@ -104,7 +102,8 @@ public final class Lab14HumanVerdict {
         }
         if (validSag && validRecovery) {
             float remainingDrop = measuredSagVolts - measuredRecoveryVolts;
-            boolean recoveredNearInitial = Math.abs(remainingDrop) <= 0.035f;
+            boolean recoveredNearInitial = Lab14SagRecoveryAssessment.recoveredNearInitial(
+                    measuredSagVolts, measuredRecoveryVolts);
             if (recoveredNearInitial && !voltageDropFlag
                     && !gaugeDiscrepancyFlag && !electricalBehaviourFlag) {
                 if (!Float.isFinite(thermalRiseC) || thermalRiseC < -2f
@@ -127,7 +126,8 @@ public final class Lab14HumanVerdict {
                         ? "Η μπαταρία σου ανταποκρίθηκε άριστα στην καταπόνηση. Η τάση της επανήλθε κοντά στην αρχική τιμή."
                         : "Your battery responded very well under stress. Voltage returned close to its initial value.");
             }
-            if (remainingDrop > 0.035f && measuredSagVolts >= 0.080f) {
+            if (Lab14SagRecoveryAssessment.largeSagWithIncompleteRecovery(
+                    measuredSagVolts, measuredRecoveryVolts)) {
                 return new Decision(Tone.CAUTION, greek
                         ? "Η μπαταρία σου παρουσίασε μεγάλη πτώση τάσης κατά την καταπόνηση. Στη συνέχεια ανέκαμψε, αλλά δεν επανήλθε κοντά στην αρχική της τιμή. Αν παρατηρείς ότι το ποσοστό της μπαταρίας πέφτει απότομα κατά τη χρήση, σκέψου την αντικατάστασή της."
                         : "Your battery showed a large voltage drop during stress. It recovered partially but did not return close to its initial voltage. If the battery percentage drops suddenly during normal use, consider replacing it.");
