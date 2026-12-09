@@ -1,4 +1,4 @@
-name: GEL iDoctor v6.0 final candidate — signed APK and AAB (mirror retry)
+name: GEL iDoctor v6.0 — final Lab14A colors APK and AAB
 on:
   push:
     branches: [main]
@@ -95,7 +95,7 @@ jobs:
           attempt=1
           while true; do
             log="$RUNNER_TEMP/gel-gradle-qa-$attempt.log"
-            if ./gradlew -PgelQaVersionCode=87 -PgelQaVersionName=6.0 :app:assembleRelease --no-daemon --console=plain 2>&1 | tee "$log"; then break; fi
+            if ./gradlew -PgelQaVersionCode=90 -PgelQaVersionName=6.0 :app:assembleRelease --no-daemon --console=plain 2>&1 | tee "$log"; then break; fi
             if [ "$attempt" -ge 3 ] || ! grep -Eqi '(status code 429|HTTP 429|Too Many Requests|MavenArtifactFetcher|FileNotFoundException)' "$log"; then
               echo "Gradle failed; will not sign candidate" >&2
               exit 1
@@ -131,7 +131,7 @@ jobs:
           [[ "$package_line" == *"name='com.gel.iDoctor'"* ]] || { echo "INVALID_APK_PACKAGE"; exit 1; }
           [[ "$package_line" =~ versionCode=\'([0-9]+)\' ]] || { echo "MISSING_VERSION_CODE"; exit 1; }
           code="${BASH_REMATCH[1]}"
-          if [ "$code" != 87 ]; then echo "QA_V6_VERSION_CODE_INVALID: $code"; exit 1; fi
+          if [ "$code" != 90 ]; then echo "QA_V6_VERSION_CODE_INVALID: $code"; exit 1; fi
           [[ "$package_line" =~ versionName=\'([^\']+)\' ]] || { echo "MISSING_VERSION_NAME"; exit 1; }
           version_name="${BASH_REMATCH[1]}"
           if [ "$version_name" != "6.0" ]; then echo "QA_V6_VERSION_NAME_INVALID: $version_name"; exit 1; fi
@@ -151,7 +151,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ./gradlew -PgelQaVersionCode=87 -PgelQaVersionName=6.0 :app:bundleRelease --no-daemon --console=plain
+          ./gradlew -PgelQaVersionCode=90 -PgelQaVersionName=6.0 :app:bundleRelease --no-daemon --console=plain
           unsigned='app/build/outputs/bundle/release/app-release.aab'
           test -s "$unsigned"
           out="$RUNNER_TEMP/candidate-apk"
