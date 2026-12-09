@@ -40,8 +40,8 @@ public final class Lab14HumanVerdict {
 
         if (systemLimited) {
             return new Decision(Tone.NEUTRAL, greek
-                    ? "Το Android περιόρισε την καταπόνηση και δεν ολοκληρώθηκαν οι μετρήσεις. Αυτό μπορεί να οφείλεται στις ρυθμίσεις προστασίας ή εξοικονόμησης ενέργειας της συσκευής σου. Επανέλαβε το τεστ όταν οι συνθήκες είναι κατάλληλες. Αν δεν ολοκληρωθούν ξανά οι μετρήσεις, αγνόησε το αποτέλεσμα αυτής της δοκιμής."
-                    : "Android limited the stress test, so the required measurements were incomplete. This may be due to device protection or power-saving settings. Repeat the test under suitable conditions. If measurements are incomplete again, ignore this test result.");
+                    ? "Η καταπόνηση περιορίστηκε και δεν ολοκληρώθηκαν οι μετρήσεις. Αυτό μπορεί να οφείλεται στις ρυθμίσεις προστασίας ή εξοικονόμησης ενέργειας της συσκευής σου. Επανέλαβε το τεστ όταν οι συνθήκες είναι κατάλληλες. Αν δεν ολοκληρωθούν ξανά οι μετρήσεις, αγνόησε το αποτέλεσμα αυτής της δοκιμής."
+                    : "The stress load was limited, so the required measurements were incomplete. This may be due to device protection or power-saving settings. Repeat the test under suitable conditions. If measurements are incomplete again, ignore this test result.");
         }
         if (!fullValidRun || !knownClass) {
             return new Decision(Tone.NEUTRAL, greek
