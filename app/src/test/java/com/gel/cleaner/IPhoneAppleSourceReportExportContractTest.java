@@ -8,8 +8,7 @@ import java.nio.file.Paths;
 import static org.junit.Assert.*;
 
 /**
- * The same real, provenance-tagged iPhone lab lines must survive both PDF
- * engines. This is static wiring QA, not a claim that Android printed a PDF.
+ * Provenance-tagged iPhone lab lines must survive the PDF export. This is static wiring QA, not a claim that Android printed a PDF.
  */
 public final class IPhoneAppleSourceReportExportContractTest {
     private static String source(String filename) throws Exception {
@@ -29,18 +28,6 @@ public final class IPhoneAppleSourceReportExportContractTest {
         assertTrue(labs.contains("Intent(this, ServiceReportActivity.class)"));
     }
 
-    @Test public void HTMLPrintRendersOnlyEscapedAndLinkifiedSourceValues() throws Exception {
-        String report = source("ServiceReportActivity.java");
-        assertTrue(report.contains("private String buildHtmlReport(String report)"));
-        assertTrue(report.contains("GELServiceLog.getPdfRows()"));
-        assertTrue(report.contains("GELReportSourceLinks.escapeAndLinkify(line)"));
-        assertTrue(report.contains("GELReportSourceLinks.escapeAndLinkify(line.substring(pdfRow.valueStart))"));
-        assertTrue(report.contains("GELReportSourceLinks.escapeAndLinkify(parts[1].trim())"));
-        assertTrue(report.contains(".source-link{color:inherit;text-decoration:underline;"));
-        assertTrue(report.contains("htmlPrintRequested = true"));
-        assertFalse(report.contains("setJavaScriptEnabled(true)"));
-    }
-
     @Test public void TXTPrintMeasuresWidthAndReappliesOriginalValueColors() throws Exception {
         String report = source("ServiceReportActivity.java");
         // Both remote and local reports use the same PDF renderer.
@@ -58,10 +45,4 @@ public final class IPhoneAppleSourceReportExportContractTest {
         assertTrue(report.contains("pdfValuePrintColor(matchedRow.valueColor)"));
     }
 
-    @Test public void PrintOrSaveIsNotIncorrectlyReportedAsCompleted() throws Exception {
-        String report = source("ServiceReportActivity.java");
-        assertTrue(report.contains("Choose 'Save as PDF' in the print dialog."));
-        assertTrue(report.contains("The platform PrintManager opens an Android print/save UI"));
-        assertFalse(report.contains("HTML PDF saved automatically"));
-    }
 }
