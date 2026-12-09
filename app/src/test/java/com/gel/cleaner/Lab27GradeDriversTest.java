@@ -37,13 +37,19 @@ public final class Lab27GradeDriversTest {
         assertFalse(Lab27GradeDrivers.Driver.THERMAL_HIGH_CPU.isConfirmedFailure());
     }
 
-    @Test public void actualSevereAndroidThermalProtectionCapsGradeAtD() {
-        List<Lab27GradeDrivers.Driver> drivers = Lab27GradeDrivers.fromOperationalSnapshot(
+    @Test public void androidSevereDoesNotDowngradeButCriticalAndAboveDo() {
+        List<Lab27GradeDrivers.Driver> severe = Lab27GradeDrivers.fromOperationalSnapshot(
                 false, Lab16ThermalCorrelation.OS_SEVERE, null, false, false);
-        assertEquals(49, Lab27FunctionGradePolicy.apply(drivers));
-        assertTrue(drivers.contains(Lab27GradeDrivers.Driver.THERMAL_OS_SEVERE));
-        assertEquals(1, Lab27GradeDrivers.confirmedFailures(drivers));
-        assertTrue(Lab27GradeDrivers.Driver.THERMAL_OS_SEVERE.isConfirmedFailure());
+        assertTrue(severe.isEmpty());
+        assertEquals(100, Lab27FunctionGradePolicy.apply(severe));
+        for (int status = 4; status <= 6; status++) {
+            List<Lab27GradeDrivers.Driver> critical = Lab27GradeDrivers.fromOperationalSnapshot(
+                    false, status, null, false, false);
+            assertEquals(49, Lab27FunctionGradePolicy.apply(critical));
+            assertTrue(critical.contains(Lab27GradeDrivers.Driver.THERMAL_OS_CRITICAL));
+            assertEquals(1, Lab27GradeDrivers.confirmedFailures(critical));
+            assertTrue(Lab27GradeDrivers.Driver.THERMAL_OS_CRITICAL.isConfirmedFailure());
+        }
     }
 
     @Test public void lab15ObservedChargingProblemsAffectGradeButNotBatteryPercentage() {
@@ -105,15 +111,15 @@ public final class Lab27GradeDriversTest {
 
     @Test public void sameBootAndFreshEvidenceAreRequired() {
         long nowWall = 1700000000000L, nowElapsed = 36000000L;
-        assertTrue(Lab27GradeDrivers.freshEvidence(1,
-                nowWall - 1000, nowElapsed - 1000, nowWall, nowElapsed));
-        assertFalse(Lab27GradeDrivers.freshEvidence(0,
+        assertTrue(Lab27GradeDrivers.freshEvidence(Lab27GradeDrivers.EVIDENCE_SCHEMA,
                 nowWall - 1000, nowElapsed - 1000, nowWall, nowElapsed));
         assertFalse(Lab27GradeDrivers.freshEvidence(1,
+                nowWall - 1000, nowElapsed - 1000, nowWall, nowElapsed));
+        assertFalse(Lab27GradeDrivers.freshEvidence(Lab27GradeDrivers.EVIDENCE_SCHEMA,
                 nowWall - 13L * 3600000L, nowElapsed - 1000, nowWall, nowElapsed));
-        assertFalse(Lab27GradeDrivers.freshEvidence(1,
+        assertFalse(Lab27GradeDrivers.freshEvidence(Lab27GradeDrivers.EVIDENCE_SCHEMA,
                 nowWall - 1000, nowElapsed + 1000, nowWall, nowElapsed));
-        assertFalse(Lab27GradeDrivers.freshEvidence(1,
+        assertFalse(Lab27GradeDrivers.freshEvidence(Lab27GradeDrivers.EVIDENCE_SCHEMA,
                 nowWall + 1000, nowElapsed - 1000, nowWall, nowElapsed));
     }
 }
