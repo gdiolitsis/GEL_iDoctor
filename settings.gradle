@@ -1,6 +1,9 @@
 pluginManagement {
     repositories {
         google()
+        // Resolve ordinary plugin transitive dependencies from the Maven Central mirror first.
+        // Mitigates Maven Central 429 rate limiting on shared GitHub runners.
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
         mavenCentral()
         gradlePluginPortal()
     }
