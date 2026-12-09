@@ -4,21 +4,28 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Rect;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.PorterDuff;
+import android.graphics.drawable.GradientDrawable;
 import android.graphics.RectF;
 import android.os.Bundle;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.view.MotionEvent;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowManager;
 import android.view.View;
 import android.widget.EditText;
+import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.view.inputmethod.InputMethodManager;
 
 /** Optional technician entries for this report, kept separate from diagnostic evidence. */
 final class ServiceReportForm {
@@ -49,6 +56,12 @@ final class ServiceReportForm {
             return english + " / " + greek;
         }
     }
+
+    // Fixed palette: the surrounding GEL app can use a dark dialog theme.
+    // Never inherit white EditText/RadioButton text on the white paper form.
+    private static final int PAPER = Color.WHITE;
+    private static final int INK = 0xFF1A1A1A;
+    private static final int FIELD_OUTLINE = 0xFF777777;
 
     private static final String[][] INTAKE_LABELS = {
             {"Screen (cracked/scratched)", "Οθόνη (σπασμένη/γρατζουνισμένη)"},
@@ -128,6 +141,7 @@ final class ServiceReportForm {
     AlertDialog openEditor(Context context, boolean gr, Runnable onContinue) {
         LinearLayout form = new LinearLayout(context);
         form.setOrientation(LinearLayout.VERTICAL);
+        form.setBackgroundColor(PAPER);
         form.setPadding(dp(context, 20), 0, dp(context, 20), dp(context, 12));
         form.setFocusableInTouchMode(true);
         form.setDescendantFocusability(LinearLayout.FOCUS_BEFORE_DESCENDANTS);
@@ -145,6 +159,8 @@ final class ServiceReportForm {
                 RadioButton button = new RadioButton(context);
                 button.setId(View.generateViewId());
                 button.setText(options[status]);
+                button.setTextColor(INK);
+                button.setButtonTintList(android.content.res.ColorStateList.valueOf(INK));
                 group.addView(button);
                 if (intake[item] == status) group.check(button.getId());
             }
@@ -166,7 +182,28 @@ final class ServiceReportForm {
                 gr ? "Υπογραφή πελάτη (προαιρετική)" : "Customer signature (optional)",
                 customerSignature, gr);
         ScrollView scroll = new ScrollView(context);
+        scroll.setFillViewport(true);
+        scroll.setClipToPadding(false);
+        scroll.setBackgroundColor(PAPER);
         scroll.addView(form);
+        // On Android 11+ account for IME insets, including edge-to-edge dialogs.
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            scroll.setOnApplyWindowInsetsListener((view, insets) -> {
+                int keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom;
+                int navigation = insets.getInsets(WindowInsets.Type.navigationBars()).bottom;
+                int bottomPadding = Math.max(dp(context, 16), keyboard - navigation);
+                if (scroll.getPaddingBottom() != bottomPadding) {
+                    scroll.setPadding(0, 0, 0, bottomPadding);
+                }
+                keepFocusedFieldVisible(scroll, context);
+                return insets;
+            });
+        }
+        // The viewport changes size when the software keyboard opens.
+        scroll.addOnLayoutChangeListener((view, left, top, right, bottom,
+                oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (bottom - top != oldBottom - oldTop) keepFocusedFieldVisible(scroll, context);
+        });
 
         AlertDialog dialog = new AlertDialog.Builder(context)
                 .setTitle(gr ? "Συμπλήρωση αναφοράς service" : "Complete service report")
@@ -175,6 +212,21 @@ final class ServiceReportForm {
                 .setPositiveButton(gr ? "Συνέχεια" : "Continue", null)
                 .create();
         dialog.show();
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                    | WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+            // A full-height window gives the lower name/signature fields a
+            // resizing viewport instead of letting the IME cover the dialog.
+            window.setLayout(WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.MATCH_PARENT);
+        }
+        for (EditText entry : entries) {
+            if (entry == null) continue;
+            entry.setOnFocusChangeListener((v, focused) -> {
+                if (focused) keepFocusedFieldVisible(scroll, context);
+            });
+        }
         form.requestFocus();
         captureEditor = () -> {
             for (Field field : Field.values()) {
@@ -212,6 +264,12 @@ final class ServiceReportForm {
             entry.setMaxLines(6);
         }
         entry.setFilters(new InputFilter[]{new InputFilter.LengthFilter(field.multiline ? 1500 : 120)});
+        entry.setBackground(fieldBackground(form.getContext()));
+        entry.setTextColor(INK);
+        entry.setHintTextColor(FIELD_OUTLINE);
+        entry.setSelectAllOnFocus(false);
+        entry.setPadding(dp(form.getContext(), 12), dp(form.getContext(), 9),
+                dp(form.getContext(), 12), dp(form.getContext(), 9));
         entry.setText(text(field));
         entries[field.ordinal()] = entry;
         form.addView(entry, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
@@ -221,6 +279,7 @@ final class ServiceReportForm {
     private static TextView addLabel(LinearLayout form, String title) {
         TextView label = new TextView(form.getContext());
         label.setText(title);
+        label.setTextColor(INK);
         label.setPadding(0, dp(form.getContext(), 12), 0, 0);
         form.addView(label);
         return label;
@@ -232,10 +291,39 @@ final class ServiceReportForm {
         pad.setContentDescription(title);
         form.addView(pad, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(form.getContext(), 94)));
         android.widget.Button clear = new android.widget.Button(form.getContext());
+        clear.setTextColor(INK);
+        clear.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFFE4E4E4));
         clear.setText(gr ? "Καθαρισμός υπογραφής" : "Clear signature");
         clear.setOnClickListener(v -> pad.clear());
         form.addView(clear);
         return pad;
+    }
+
+    private static GradientDrawable fieldBackground(Context context) {
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(PAPER);
+        background.setCornerRadius(dp(context, 6));
+        background.setStroke(dp(context, 1), FIELD_OUTLINE);
+        return background;
+    }
+
+    private static void keepFocusedFieldVisible(ScrollView scroll, Context context) {
+        scroll.post(() -> {
+            View focused = scroll.findFocus();
+            if (!(focused instanceof EditText)) return;
+            // These EditTexts are direct children of the form inside ScrollView.
+            int clearance = dp(context, 28);
+            int bottom = focused.getBottom();
+            int top = focused.getTop();
+            int viewportTop = scroll.getScrollY();
+            int viewportBottom = viewportTop + scroll.getHeight()
+                    - scroll.getPaddingBottom() - clearance;
+            if (bottom > viewportBottom) {
+                scroll.smoothScrollBy(0, bottom - viewportBottom);
+            } else if (top < viewportTop) {
+                scroll.smoothScrollBy(0, top - viewportTop - clearance);
+            }
+        });
     }
 
     private static int dp(Context context, int value) {
@@ -253,6 +341,7 @@ final class ServiceReportForm {
         SignaturePad(Context context, Bitmap old) {
             super(context);
             setBackgroundColor(Color.WHITE);
+            setFocusableInTouchMode(true);
             pen.setColor(Color.BLACK);
             pen.setStrokeWidth(3.2f);
             pen.setStrokeCap(Paint.Cap.ROUND);
@@ -272,6 +361,10 @@ final class ServiceReportForm {
             float y = Math.max(0, Math.min(ink.getHeight() - 1, event.getY() * ink.getHeight() / getHeight()));
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
+                    requestFocus();
+                    InputMethodManager keyboard = (InputMethodManager) getContext()
+                            .getSystemService(Context.INPUT_METHOD_SERVICE);
+                    if (keyboard != null) keyboard.hideSoftInputFromWindow(getWindowToken(), 0);
                     getParent().requestDisallowInterceptTouchEvent(true);
                     strokes.drawPoint(x, y, pen);
                     marked = true;
