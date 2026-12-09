@@ -24110,22 +24110,13 @@ private void lab14LogVoltageBehaviorSummary(
 
     } else {
 
-        if (initialSag >= 0.080f) {
-            logLabelWarnValue(gr ? "Αρχική πτώση" : "Initial hard sag",
-                    String.format(Locale.US, "%.3f V", initialSag));
-        } else {
-            logLabelOkValue(gr ? "Αρχική πτώση" : "Initial hard sag",
-                    String.format(Locale.US, "%.3f V", initialSag));
-        }
+        // Technical voltage reading, not a second diagnostic warning.
+        logLabelValue(gr ? "Αρχική πτώση" : "Initial hard sag",
+                String.format(Locale.US, "%.3f V", initialSag));
     }
 
-    if (worstSag >= 0.080f) {
-        logLabelWarnValue(gr ? "Μέγιστη πτώση" : "Worst sag",
-                String.format(Locale.US, "%.3f V", worstSag));
-    } else {
-        logLabelOkValue(gr ? "Μέγιστη πτώση" : "Worst sag",
-                String.format(Locale.US, "%.3f V", worstSag));
-    }
+    logLabelValue(gr ? "Μέγιστη πτώση (μέτρηση)" : "Worst sag (measurement)",
+            String.format(Locale.US, "%.3f V", worstSag));
 
     String behavior;
 
