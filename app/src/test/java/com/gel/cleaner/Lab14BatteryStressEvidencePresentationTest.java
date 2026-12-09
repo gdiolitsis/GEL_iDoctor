@@ -61,8 +61,8 @@ public final class Lab14BatteryStressEvidencePresentationTest {
         assertTrue(s.contains("lab14DisplayStressClass(labelSafe, gr)"));
         assertTrue(s.contains("lab14DisplayStressClass(labelSafe, gr)"));
         assertTrue(s.contains("lab14DisplayStressClass(lbl, gr)"));
-        assertTrue(s.contains("Αυξημένη πτώση τάσης — επανέλεγχος"));
-        assertTrue(s.contains("Αυξημένη πτώση τάσης υπό φορτίο — απαιτείται επανέλεγχος"));
+        assertTrue(s.contains("Αυξημένη πτώση τάσης"));
+        assertFalse(s.contains("Αυξημένη πτώση τάσης υπό φορτίο — απαιτείται επανέλεγχος"));
         assertFalse(s.contains("Η συμπεριφορά φαίνεται φυσιολογική"));
     }
 
