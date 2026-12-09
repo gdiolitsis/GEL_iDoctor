@@ -17586,8 +17586,13 @@ boolean countableRun =
         validDrain &&
         !lab14_systemLimited[0];
 
-if (countableRun)
+if (countableRun) {
+    // Successful subsequent run supersedes a prior incomplete emergency run.
+    p.edit().remove("lab14_last_android_thermal_abort_status")
+            .remove("lab14_last_android_thermal_abort_ts")
+            .remove("lab14_last_android_thermal_abort_elapsed").apply();
     incLab14RunCount(true);
+}
 
 
 // RELIABILITY
@@ -17765,6 +17770,7 @@ private boolean lab14AbortOnEmergencyThermalStatus() {
     getSharedPreferences(LAB14_PREFS, MODE_PRIVATE).edit()
             .putInt("lab14_last_android_thermal_abort_status", status)
             .putLong("lab14_last_android_thermal_abort_ts", System.currentTimeMillis())
+            .putLong("lab14_last_android_thermal_abort_elapsed", SystemClock.elapsedRealtime())
             .remove("lab14_valid_stress_ts").apply();
     runOnUiThread(() -> {
         try { lab14CleanupUI(); } catch (Throwable ignored) {}
@@ -32075,10 +32081,28 @@ if (lab9FunctionalEvidence == null || !lab9FunctionalEvidence.complete()) {
     lab27ShowPrerequisiteDialog(gr, lab27Lab9MissingDetail(p, gr));
     return;
 }
+// A thermal emergency actually observed during Lab 14A must remain visible
+// to certification even if Android has cooled by the time Lab 16 runs.
+// Require matching wall + monotonic clocks to exclude stale/rebooted records.
+SharedPreferences lab14ThermalPrefs = getSharedPreferences(LAB14_PREFS, MODE_PRIVATE);
+long lab14AbortWall = lab14ThermalPrefs.getLong("lab14_last_android_thermal_abort_ts", 0L);
+long lab14AbortElapsed = lab14ThermalPrefs.getLong("lab14_last_android_thermal_abort_elapsed", -1L);
+long nowWallForThermal = System.currentTimeMillis();
+long nowElapsedForThermal = SystemClock.elapsedRealtime();
+boolean recentLab14ThermalAbort =
+        lab14AbortWall > 0L && lab14AbortElapsed >= 0L
+        && nowWallForThermal >= lab14AbortWall
+        && nowElapsedForThermal >= lab14AbortElapsed
+        && nowWallForThermal - lab14AbortWall <= 12L * 60L * 60L * 1000L
+        && nowElapsedForThermal - lab14AbortElapsed <= 12L * 60L * 60L * 1000L;
+int lab14AbortStatus = recentLab14ThermalAbort
+        ? lab14ThermalPrefs.getInt("lab14_last_android_thermal_abort_status", -1) : -1;
+int lab27EffectiveThermalStatus = Math.max(
+        p.getInt("lab16_os_thermal_status", -1), lab14AbortStatus);
 java.util.List<Lab27GradeDrivers.Driver> lab27GradeDrivers =
         Lab27GradeDrivers.withLab9ReportedFailures(
             Lab27GradeDrivers.fromOperationalSnapshot(confirmedCameraFunctionFailure,
-                    p.getInt("lab16_os_thermal_status", -1), lab27SectorTemps,
+                    lab27EffectiveThermalStatus, lab27SectorTemps,
                     p.getBoolean("lab15_overtemp_observed", false),
                     p.getBoolean("lab15_flap_observed", false)),
             lab9FunctionalEvidence.reportedFailures);
