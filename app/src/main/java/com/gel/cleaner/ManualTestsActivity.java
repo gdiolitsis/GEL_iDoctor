@@ -17865,6 +17865,54 @@ private float readStableBatteryVoltage() {
 // ============================================================
 // FAST THREAD (FINAL - SAFE STATE + CLEAN STOP)
 // ============================================================
+/**
+ * Stop the battery stress immediately if the device's own Android thermal
+ * policy reaches EMERGENCY (or SHUTDOWN). No fixed Celsius threshold is
+ * substituted for the device's thermal policy.
+ */
+private boolean lab14AbortOnEmergencyThermalStatus() {
+    if (!lab14Running || lab14Cancelled || isLab14BMode
+            || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false;
+    int status;
+    try {
+        android.os.PowerManager pm =
+                (android.os.PowerManager) getSystemService(Context.POWER_SERVICE);
+        if (pm == null) return false;
+        status = pm.getCurrentThermalStatus();
+    } catch (Throwable ignored) {
+        return false; // Missing status is not a hardware failure.
+    }
+    if (status < android.os.PowerManager.THERMAL_STATUS_EMERGENCY) return false;
+
+    lab14Cancelled = true;
+    lab14Running = false;
+    lab14FastPhase = false;
+    lab14MainPhase = false;
+    stopAllStressSafe();
+    try { restoreBrightnessAndKeepOn(); } catch (Throwable ignored) {}
+
+    final boolean greek = AppLang.isGreek(this);
+    final String name = status >= android.os.PowerManager.THERMAL_STATUS_SHUTDOWN
+            ? "SHUTDOWN" : "EMERGENCY";
+    logLabelWarnValue(greek ? "Αυτόματη θερμική διακοπή" : "Automatic thermal stop",
+            greek
+                ? "Η καταπόνηση διακόπηκε: το Android ανέφερε " + name
+                        + " (θερμική κατάσταση " + status + ")."
+                : "Stress stopped: Android reported " + name
+                        + " (thermal status " + status + ").");
+    logLabelValue(greek ? "Μέτρηση 14Α" : "Lab 14A measurement",
+            greek ? "Διακόπηκε για θερμική προστασία — όχι ολοκληρωμένη δοκιμή"
+                  : "Stopped for thermal protection — not a completed test");
+    getSharedPreferences(LAB14_PREFS, MODE_PRIVATE).edit()
+            .putInt("lab14_last_android_thermal_abort_status", status)
+            .putLong("lab14_last_android_thermal_abort_ts", System.currentTimeMillis())
+            .remove("lab14_valid_stress_ts").apply();
+    runOnUiThread(() -> {
+        try { lab14CleanupUI(); } catch (Throwable ignored) {}
+    });
+    return true;
+}
+
 private void startLab14FastThread() {
 
     new Thread(() -> {
@@ -17907,6 +17955,8 @@ long fastStart = SystemClock.elapsedRealtime();
 long nextTick = fastStart;
 
 while (lab14Running && !lab14Cancelled) {
+
+    if (lab14AbortOnEmergencyThermalStatus()) return;
 
     long now = SystemClock.elapsedRealtime();
     long elapsed = (now - fastStart) / 1000;
@@ -18326,6 +18376,11 @@ private void startLab14ProgressLoop() {
 }
 
             if (counterText == null || lab14Cancelled || !lab14Running) {
+                ui.removeCallbacks(this);
+                return;
+            }
+
+            if (lab14AbortOnEmergencyThermalStatus()) {
                 ui.removeCallbacks(this);
                 return;
             }
