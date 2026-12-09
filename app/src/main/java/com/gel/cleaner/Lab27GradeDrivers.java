@@ -74,8 +74,8 @@ final class Lab27GradeDrivers {
                     return gr ? "Lab 8: Επιβεβαιωμένη αποτυχία ζωντανής εικόνας κάμερας."
                               : "Lab 8: Confirmed live camera-preview failure.";
                 case THERMAL_OS_CRITICAL:
-                    return gr ? "Lab 16: Το Android ανέφερε κρίσιμη θερμική προστασία που περιορίζει τη λειτουργία."
-                              : "Lab 16: Android reported critical thermal protection affecting operation.";
+                    return gr ? "Κατά τη διάγνωση, το Android ανέφερε κρίσιμη θερμική κατάσταση που περιορίζει τη λειτουργία της συσκευής."
+                              : "During diagnostics, Android reported critical thermal protection affecting device operation.";
                 case CHARGING_OVERHEAT:
                     return gr ? "Lab 15: Καταγράφηκε θερμοκρασία μπαταρίας τουλάχιστον 45°C κατά τη φόρτιση. Η αιτία παραμένει άγνωστη."
                               : "Lab 15: Battery reached at least 45°C during charging; the cause is unknown.";
