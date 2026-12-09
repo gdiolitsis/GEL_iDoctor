@@ -14593,8 +14593,11 @@ if (!sagValid) {
     lab14LastLabel = labelSafe;
     String sagText = String.format(Locale.US, "%.3f V (%s)",
             finalSag, lab14DisplayStressClass(labelSafe, gr));
+    // Sag is an experimental measurement, not a confirmed fault or safety
+    // warning. Independent electrical and thermal findings retain their
+    // separate caution statuses below.
     if ("Critical".equals(labelSafe) || "Weak".equals(labelSafe))
-        logLabelWarnValue(gr ? "Πτώση τάσης υπό φορτίο" : "Voltage sag under load", sagText);
+        logLabelValue(gr ? "Πτώση τάσης υπό φορτίο" : "Voltage sag under load", sagText);
     else
         logLabelOkValue(gr ? "Πτώση τάσης υπό φορτίο" : "Voltage sag under load", sagText);
 }
