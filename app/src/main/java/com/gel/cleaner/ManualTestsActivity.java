@@ -14640,79 +14640,26 @@ if (rValid) {
 }
 
 // =====================================================
-// VOLTAGE RECOVERY (FINAL + FALLBACK)
+// VOLTAGE RECOVERY — report the actual measurement, not a stand-alone
+// "strong/weak" diagnosis without considering sag and measurement conditions.
 // =====================================================
-
-if (voltageRecovery != null &&
-    voltageRecovery.length > 0 &&
-    !Float.isNaN(voltageRecovery[0])) {
-
-    float rec = voltageRecovery[0];
-
-    if (rec >= 0.002f && rec <= 1.0f) {
-
-        String recLabel;
-
-        if (rec >= 0.080f) {
-            recLabel = "Strong";
-        } else if (rec >= 0.040f) {
-            recLabel = "Normal";
-        } else {
-            recLabel = "Weak";
-        }
-
-        String text = String.format(
-                Locale.US,
-                "%.3f V (%s)",
-                rec,
-                recLabel
-        );
-
-        if ("Strong".equals(recLabel)) {
-
-            logLabelOkValue(
-                    gr ? "Ανάκαμψη τάσης"
-                       : "Voltage recovery",
-                    text
-            );
-
-        } else if ("Normal".equals(recLabel)) {
-
-            logLabelOkValue(
-                    gr ? "Ανάκαμψη τάσης"
-                       : "Voltage recovery",
-                    text
-            );
-
-        } else {
-
-            logLabelWarnValue(
-                    gr ? "Ανάκαμψη τάσης"
-                       : "Voltage recovery",
-                    text
-            );
-        }
-
-    } else {
-
-        logLabelWarnValue(
-                gr ? "Ανάκαμψη τάσης"
-                   : "Voltage recovery",
-                gr ? "Μη αξιόπιστη μέτρηση"
-                   : "Unreliable measurement"
-        );
-    }
-
+boolean recoveryAvailable = voltageRecovery != null
+        && voltageRecovery.length > 0
+        && Float.isFinite(voltageRecovery[0])
+        && voltageRecovery[0] >= 0.002f
+        && voltageRecovery[0] <= 1.0f;
+if (recoveryAvailable) {
+    logLabelValue(gr ? "Ανάκαμψη τάσης" : "Voltage recovery",
+            String.format(Locale.US, "%.3f V", voltageRecovery[0]));
 } else {
-
-    logLabelWarnValue(
-            gr ? "Ανάκαμψη τάσης"
-               : "Voltage recovery",
-            "N/A"
-    );
+    logLabelValue(gr ? "Ανάκαμψη τάσης" : "Voltage recovery",
+            gr ? "Μη αξιολογήσιμη μέτρηση" : "Unassessable measurement");
+    logInfo(gr
+            ? "Επανέλαβε το τεστ. Αν δεν μετρηθεί ξανά η ανάκαμψη, αυτό μπορεί να οφείλεται στο λογισμικό ή στους περιορισμούς του Android. Αγνόησε το αποτέλεσμα της συγκεκριμένης μέτρησης."
+            : "Repeat the test. If recovery cannot be measured again, device software or Android restrictions may be responsible. Ignore this specific measurement result.");
 }
 
-// 🔴 RECOVERY SPEED
+// // 🔴 RECOVERY SPEED
 boolean speedValid =
         voltageRecoverySpeed != null &&
         voltageRecoverySpeed.length > 0 &&
@@ -14732,7 +14679,7 @@ if (speedValid) {
 
     } else {
 
-        logLabelWarnValue(
+        logLabelValue(
                 gr ? "Ταχύτητα ανάκαμψης"
                    : "Recovery speed",
                 gr ? "Μη αξιόπιστη μέτρηση"
@@ -14742,7 +14689,7 @@ if (speedValid) {
 
 } else {
 
-    logLabelWarnValue(
+    logLabelValue(
             gr ? "Ταχύτητα ανάκαμψης"
                : "Recovery speed",
             gr ? "Μη διαθέσιμη"
@@ -19179,7 +19126,7 @@ if (lab14LimiterScore >= 4 && !lab14LimiterLatched) {
     lab14LimiterLatched = true;
     lab14_systemLimited[0] = true;
 
-    appendLog("LIMITER", "BMS/system limiting confirmed");
+    appendLog("LIMITER", "Reduced stress response observed; cause not verified");
 }
 
 // ----------------------------------------------------
