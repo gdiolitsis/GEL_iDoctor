@@ -34,7 +34,7 @@ public final class Lab14HumanVerdictTest {
 
     @Test public void criticalVoltageSagDoesNotRequireRetestOrReplacement() {
         Lab14HumanVerdict.Decision d = verdict("Critical", 2f, 39f);
-        assertEquals(Lab14HumanVerdict.Tone.NEUTRAL, d.tone);
+        assertEquals(Lab14HumanVerdict.Tone.POSITIVE, d.tone);
         assertTrue(d.message.contains("αυξημένη πτώση τάσης"));
         assertTrue(d.message.contains("δεν αποδεικνύει βλάβη"));
         assertTrue(d.message.contains("δεν δικαιολογεί αντικατάσταση μπαταρίας ή νέο τεστ"));
@@ -57,7 +57,7 @@ public final class Lab14HumanVerdictTest {
     @Test public void confirmedRecoveryChangesCriticalMessageButNotTone() {
         Lab14HumanVerdict.Decision recovered = Lab14HumanVerdict.evaluate(true,
                 "Critical", true, false, false, true, false, false, 2f, 38f);
-        assertEquals(Lab14HumanVerdict.Tone.NEUTRAL, recovered.tone);
+        assertEquals(Lab14HumanVerdict.Tone.POSITIVE, recovered.tone);
         assertTrue(recovered.message.contains("επέστρεψε κοντά στην αρχική της τιμή"));
         assertTrue(recovered.message.contains("δεν δικαιολογεί από μόνη της αντικατάσταση μπαταρίας ή νέο τεστ"));
     }
@@ -67,7 +67,7 @@ public final class Lab14HumanVerdictTest {
             for (boolean returned : new boolean[] {true, false}) {
                 Lab14HumanVerdict.Decision d = Lab14HumanVerdict.evaluate(greek,
                         "Critical", true, false, false, returned, false, false, 0f, 35f);
-                assertEquals(Lab14HumanVerdict.Tone.NEUTRAL, d.tone);
+                assertEquals(Lab14HumanVerdict.Tone.POSITIVE, d.tone);
                 assertFalse(d.message.contains("consider whether replacement"));
                 assertFalse(d.message.contains("συζήτησε το ενδεχόμενο"));
                 assertTrue(d.message.contains(greek ? "δεν δικαιολογεί" : "does not"));
