@@ -53,27 +53,28 @@ public final class IPhonePdfFinalPolishContractTest {
     }
 
     @Test public void reportIdentifiesHostInsteadOfClaimingToBeIPhone() throws Exception {
-        String s=source("ServiceReportActivity.java");
-        assertTrue(s.contains("Host / Συσκευή GEL:<br>"));
-        assertTrue(s.contains("Host Android / Android GEL:<br>"));
-        // Local source retains Host labeling; remote source explicitly
-        // identifies that host as the technician's device.
+        String s=part(source("ServiceReportActivity.java"),
+                "private int drawReportHeader(", "private void drawPageFooter(");
         assertTrue(s.contains("String deviceLine = (remoteSessionId == null"));
         assertTrue(s.contains("\"Host / Συσκευή GEL: \""));
         assertTrue(s.contains("\"Technician host / Συσκευή τεχνικού: \""));
         assertTrue(s.contains("String osLine = \"Host Android / Android GEL: \""));
-        assertFalse(s.contains("body.append(\"Device / Συσκευή:<br>\")"));
+        assertTrue(s.contains("android.os.Build.MANUFACTURER"));
+        assertTrue(s.contains("android.os.Build.MODEL"));
     }
 
     @Test public void printSignaturesAreCompactAndStayTogether() throws Exception {
-        String s=source("ServiceReportActivity.java");
-        assertTrue(s.contains(".signatures{margin-top:14px;break-inside:avoid;page-break-inside:avoid;}"));
-        assertTrue(s.contains(".sig-row{display:flex;justify-content:space-between;gap:40px;margin-bottom:14px;break-inside:avoid;page-break-inside:avoid;}"));
-        assertTrue(s.contains(".sig-line{border-bottom:2px solid #000;height:24px;margin-bottom:6px;}"));
-        assertTrue(s.contains(".sig-block-full{width:60%;margin-top:12px;break-inside:avoid;page-break-inside:avoid;}"));
-        assertTrue(s.contains(".line{height:18px;border-bottom:1px solid #333;}"));
-        assertTrue(s.contains("Technician Name / Όνομα τεχνικού"));
-        assertTrue(s.contains("Customer Name / Όνομα πελάτη"));
-        assertTrue(s.contains("Date / Ημερομηνία"));
+        String s=part(source("ServiceReportActivity.java"),
+                "private void exportTxtToPdf()", "private void cancelReportAuthorisationTimeout()");
+        String signing=part(s, "if (y > PAGE_HEIGHT - 160)", "ByteArrayOutputStream bos");
+        int pageBreak=signing.indexOf("page = startPage(pdf, ++pageNum);");
+        int technician=signing.indexOf("Technician Name / Όνομα τεχνικού");
+        int customer=signing.indexOf("Customer Name / Όνομα πελάτη");
+        int date=signing.indexOf("Date / Ημερομηνία");
+        int footer=signing.lastIndexOf("drawPageFooter(canvas, pageNum)");
+        assertTrue(pageBreak >= 0 && technician > pageBreak && customer > technician
+                && date > customer && footer > date);
+        assertTrue(signing.indexOf("startPage(", pageBreak + "page = startPage(".length()) < 0);
+        assertTrue(signing.contains("int yRight = y - 30;"));
     }
 }
