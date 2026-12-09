@@ -14980,7 +14980,9 @@ private void lab14LogFinalScore(
         boolean fullValidRun,
         float thermalRiseC,
         float batteryPeakC,
-        boolean electricalBehaviourFlag
+        boolean electricalBehaviourFlag,
+        float measuredSagVolts,
+        float measuredRecoveryVolts
 ) {
 
     appendHtml("<br>");
@@ -15064,7 +15066,8 @@ private void lab14LogFinalScore(
     // electrical/thermal flags support routine continued use.
     Lab14HumanVerdict.Decision humanVerdict = Lab14HumanVerdict.evaluate(
             gr, lbl, fullValidRun, limiter, collapse, smartSwelling,
-            calibration, electricalBehaviourFlag, thermalRiseC, batteryPeakC);
+            calibration, electricalBehaviourFlag, thermalRiseC, batteryPeakC,
+            measuredSagVolts, measuredRecoveryVolts);
 
     String humanLabel = gr ? "Συμπέρασμα για τη χρήση" : "Continued-use conclusion";
     if (humanVerdict.tone == Lab14HumanVerdict.Tone.POSITIVE) {
@@ -17492,7 +17495,10 @@ lab14LogFinalScore(
         Float.isFinite(res.tempStart) && Float.isFinite(res.tempEnd)
                 ? res.tempEnd - res.tempStart : Float.NaN,
         lab14TempPeak,
-        lab14BatteryBehaviourWarning
+        lab14BatteryBehaviourWarning,
+        finalSag,
+        voltageRecovery != null && voltageRecovery.length > 0
+                ? voltageRecovery[0] : Float.NaN
 );
 
 // ------------------------------------------------
