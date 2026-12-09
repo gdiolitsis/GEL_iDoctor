@@ -33,7 +33,7 @@ android {
         // versionCode 81 for the next release after the v54 AAB (code 80).
         // Version overrides remain available to CI if a later code is needed.
         versionCode = (project.findProperty('gelQaVersionCode') ?: '87').toString().toInteger()
-        versionName = (project.findProperty('gelQaVersionName') ?: '6.1').toString()
+        versionName = (project.findProperty('gelQaVersionName') ?: '6.0').toString()
 
 // ✅ SINGLE SOURCE OF ABI TRUTH
         ndk {
