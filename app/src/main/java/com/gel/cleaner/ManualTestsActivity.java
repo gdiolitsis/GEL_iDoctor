@@ -15043,7 +15043,14 @@ if (energyValid) {
 }
 
 // =====================================================
-// ONE HUMAN CONCLUSION PER RUN: All interpretation is performed below in\n// lab14LogFinalScore() via Lab14HumanVerdict. Keep voltage, thermal,\n// current and consumption readings above unchanged; do not emit separate\n// recommendation + summary for the same finding.\n}\n\n// ============================================================\n// LAB 14 — LOG FINAL RESULT (FINAL — SAFE + CONSISTENT)
+// ONE HUMAN CONCLUSION PER RUN: All interpretation is performed below in
+// lab14LogFinalScore() via Lab14HumanVerdict. Keep voltage, thermal,
+// current and consumption readings above unchanged; do not emit separate
+// recommendation + summary for the same finding.
+}
+
+// ============================================================
+// LAB 14 — LOG FINAL RESULT (FINAL — SAFE + CONSISTENT)
 // ============================================================
 private void lab14LogFinalScore(
         boolean gr,
@@ -15087,7 +15094,10 @@ private void lab14LogFinalScore(
             calibrationDrift[0];
 
     // ----------------------------------------------------
-    // The assessed response category already appears beside the numeric sag.\n    // Do not repeat it or issue a second replacement/retest recommendation here.\n\n    // ----------------------------------------------------
+    // The assessed response category already appears beside the numeric sag.
+    // Do not repeat it or issue a second replacement/retest recommendation here.
+
+    // ----------------------------------------------------
     // 🔴 COLLAPSE
     // ----------------------------------------------------
     if (collapse) {
@@ -15105,7 +15115,9 @@ private void lab14LogFinalScore(
                    : "Charge indicator was inconsistent — not proof of a fault and no retest required. Seek assessment if percentage jumps occur.");
     }
 
-    // System limitation is reported once as a measurement-status observation.\n\n    // Human-readable verdict is separate from the experimental sag class.
+    // System limitation is reported once as a measurement-status observation.
+
+    // Human-readable verdict is separate from the experimental sag class.
     // A green value is allowed only when the full run and independent
     // electrical/thermal flags support routine continued use.
     Lab14HumanVerdict.Decision humanVerdict = Lab14HumanVerdict.evaluate(
@@ -17279,7 +17291,20 @@ runOnUiThread(() -> {
 });
 
 // ------------------------------------------------
-// FAST STRESS: The sag is reported once, with its measured value and category,\n// in lab14LogStressResult(). Do not repeat that finding in early logs.\n\n// =====================================================\n// BATTERY BEHAVIOUR — retain only independent abnormal evidence.\n// The human verdict covers normal or insufficient battery-response findings.\nif (res.batteryBehaviourWarning && hasSag && validDrain && !lab14_systemLimited[0]) {\n    logLabelWarnValue(gr ? "Πρόσθετη ηλεκτρική ένδειξη" : "Additional electrical observation",\n            gr ? "Καταγράφηκε ασυνήθιστη συμπεριφορά κατά την καταπόνηση"\n               : "Unusual electrical behaviour observed during stress");\n}\n\n// ------------------------------------------------\n// PARTIAL / FULL MODE DECISION
+// FAST STRESS: The sag is reported once, with its measured value and category,
+// in lab14LogStressResult(). Do not repeat that finding in early logs.
+
+// =====================================================
+// BATTERY BEHAVIOUR — retain only independent abnormal evidence.
+// The human verdict covers normal or insufficient battery-response findings.
+if (res.batteryBehaviourWarning && hasSag && validDrain && !lab14_systemLimited[0]) {
+    logLabelWarnValue(gr ? "Πρόσθετη ηλεκτρική ένδειξη" : "Additional electrical observation",
+            gr ? "Καταγράφηκε ασυνήθιστη συμπεριφορά κατά την καταπόνηση"
+               : "Unusual electrical behaviour observed during stress");
+}
+
+// ------------------------------------------------
+// PARTIAL / FULL MODE DECISION
 // ------------------------------------------------
 
 lowConfidence =
