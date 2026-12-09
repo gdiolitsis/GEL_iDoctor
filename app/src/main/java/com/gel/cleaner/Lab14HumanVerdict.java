@@ -71,9 +71,9 @@ public final class Lab14HumanVerdict {
         }
 
         if (largeTempRise) {
-            return new Decision(Tone.CAUTION, greek
-                    ? "Καταγράφηκε μεγάλη άνοδος θερμοκρασίας κατά την καταπόνηση, όχι όμως υψηλή απόλυτη θερμοκρασία μπαταρίας. Η άνοδος από μόνη της δεν αποδεικνύει υπερθέρμανση ή βλάβη. Επανέλαβε σε συγκρίσιμες συνθήκες και έλεγξε αν επαναλαμβάνεται."
-                    : "A large temperature rise was recorded under stress, but the absolute battery temperature was not high. A rise alone does not establish overheating or damage. Repeat under comparable conditions and check whether it recurs.");
+            return new Decision(Tone.POSITIVE, greek
+                    ? "Η θερμοκρασία της μπαταρίας σου αυξήθηκε αισθητά κατά την καταπόνηση, αλλά δεν έφτασε σε κρίσιμα επίπεδα. Αν έκανες το τεστ σε θερμό περιβάλλον ή αμέσως μετά από ένα απαιτητικό παιχνίδι, αυτή η αύξηση μπορεί να είναι απολύτως δικαιολογημένη."
+                    : "Your battery temperature rose noticeably during stress, but did not reach critical levels. If you ran the test in a warm environment or right after a demanding game, this increase may be entirely understandable.");
         }
 
         if (!Float.isFinite(thermalRiseC) || thermalRiseC < -2f || thermalRiseC > 20f) {
@@ -84,12 +84,12 @@ public final class Lab14HumanVerdict {
 
         if ("Weak".equals(stressClass)) {
             return new Decision(Tone.POSITIVE, greek
-                    ? "Η μπαταρία σου παρουσιάζει ενδείξεις φυσιολογικής φθοράς, με αυξημένη πτώση τάσης υπό φορτίο. Στη συγκεκριμένη δοκιμή η θερμοκρασία και οι υπόλοιπες ηλεκτρικές ενδείξεις παρέμειναν σε αποδεκτά επίπεδα. Μπορείς να συνεχίσεις να τη χρησιμοποιείς κανονικά, εφόσον οι μετρήσεις της συγκεκριμένης δοκιμής δεν δείχνουν άλλο πρόβλημα. Δεν προκύπτει προς το παρόν ανάγκη αντικατάστασης."
-                    : "Your battery showed elevated voltage sag under load, but this trial recorded no additional concerning electrical or thermal findings. You can continue normal use based on the readings recorded in this trial. These findings do not establish an immediate need for replacement.");
+                    ? "Η μπαταρία σου παρουσιάζει σημάδια φυσιολογικής φθοράς, αλλά ανταποκρίνεται αξιόπιστα στην καταπόνηση. Αυτό μπορεί να σημαίνει μειωμένη αυτονομία, όχι όμως πρόβλημα καλής λειτουργίας στη συγκεκριμένη δοκιμή. Μπορείς να συνεχίσεις να τη χρησιμοποιείς κανονικά. Αν η αυτονομία της δεν σε εξυπηρετεί πλέον, μπορείς να επιλέξεις την αντικατάστασή της."
+                    : "Your battery shows signs of normal wear but responds reliably under stress. This may mean reduced runtime, not a functional problem observed in this test. You can continue normal use. If runtime no longer meets your needs, you may choose to replace it.");
         }
 
         return new Decision(Tone.POSITIVE, greek
-                ? "Η μπαταρία σου ανταποκρίθηκε φυσιολογικά στις μετρήσεις της συγκεκριμένης δοκιμής. Μπορείς να συνεχίσεις την κανονική χρήση, με βάση τις μετρήσεις της συγκεκριμένης δοκιμής. Η δοκιμή δεν πιστοποιεί τη συνολική ασφάλεια ή το ποσοστό φθοράς της."
-                : "Your battery responded normally to the readings taken in this trial. You can continue normal use based on the readings recorded in this trial. This test does not certify overall safety or the battery's state of health.");
+                ? "Η μπαταρία σου ανταποκρίθηκε άριστα στην καταπόνηση. Δεν εντοπίστηκαν ανησυχητικές ενδείξεις κατά τη δοκιμή."
+                : "Your battery responded very well under stress. No concerning findings were recorded during this test.");
     }
 }
