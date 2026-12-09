@@ -446,8 +446,6 @@ private float currentStability = Float.NaN;
 private float recoveryRatio = Float.NaN;
 private float energyEfficiency = Float.NaN;
 
-private 
-
 private boolean isLab14BMode = false;
 
 private boolean lab14SoftPhaseStarted = false;
@@ -14787,7 +14785,7 @@ if (tempValid) {
         String tempTextLocal = String.format(
                 Locale.US, "%+.1f°C (%s)", deltaTemp, tempLabel);
 
-        if (deltaTemp >= 6.5f) {
+        if (deltaTemp >= 6.5f && Float.isFinite(lab14TempPeak) && lab14TempPeak >= 45f) {
 
             logLabelWarnValue(
                     gr ? "Θερμική μεταβολή"
@@ -15337,8 +15335,7 @@ private void lab14LogSave(
                     .putBoolean("lab14_thermal_rise_valid",
                             Float.isFinite(thermalRiseC) && thermalRiseC >= -2f && thermalRiseC <= 20f)
                     .putBoolean("lab14_stress_thermal_warning",
-                            (Float.isFinite(thermalRiseC) && thermalRiseC >= 6.5f)
-                            || (Float.isFinite(batteryPeakC) && batteryPeakC >= 45f))
+                            (Float.isFinite(batteryPeakC) && batteryPeakC >= 45f))
                     // Keep the temperature change and absolute peak separate.
                     .putFloat("lab14_stress_thermal_rise_c",
                             Float.isFinite(thermalRiseC) ? thermalRiseC : Float.NaN)
@@ -16870,7 +16867,7 @@ if (!lab14_systemLimited[0] &&
 // ADVANCED DETECTORS
 // ----------------------------------------------------
 
-int swellingScore = 0;
+// No physical-swelling proxy is calculated by Lab14A.
 
 // ----------------------------------------------------
 // VOLTAGE DROP / RECOVERY WARNING: COMBINED EVIDENCE
@@ -21494,8 +21491,8 @@ if (!validRun) {
     if (runs < 3) {
 
         logWarn(gr
-                ? "Απαιτούνται 3 έγκυρες εκτελέσεις."
-                : "3 valid runs required.");
+                ? "Μπορείς προαιρετικά να συγκρίνεις νέα μέτρηση για έλεγχο επαναληψιμότητας."
+                : "You may optionally compare another run for repeatability.");
 
     }
 
@@ -21528,8 +21525,8 @@ if (runs <= 0) {
     );
 
     logWarn(gr
-            ? "Απαιτούνται 3 έγκυρες εκτελέσεις, σε διαφορετικές ημέρες με παρόμοιες συνθήκες."
-            : "3 valid runs required, on different days under similar conditions.");
+            ? "Για σύγκριση μπορείς προαιρετικά να επαναλάβεις σε παρόμοιες συνθήκες."
+            : "Optional: compare a new run under similar conditions.");
 
     return;
 }
@@ -21544,8 +21541,8 @@ else if (runs == 1) {
     );
 
     logWarn(gr
-            ? "Απαιτούνται ακόμα 2 έγκυρες εκτελέσεις, σε διαφορετικές ημέρες με παρόμοιες συνθήκες."
-            : "2 more valid runs required, on different days under similar conditions.");
+            ? "Για έλεγχο επαναληψιμότητας μπορείς προαιρετικά να επαναλάβεις τη δοκιμή."
+            : "Optional: compare another reading to assess repeatability.");
 
     return;
 }
@@ -21560,8 +21557,8 @@ else if (runs == 2) {
     );
 
     logWarn(gr
-            ? "Απαιτείται 1 ακόμα έγκυρη εκτελεση, σε διαφορετική ημέρα με παρόμοιες συνθήκες."
-            : "1 more valid run required, on different day under similar conditions.");
+            ? "Μπορείς προαιρετικά να επαναλάβεις σε παρόμοιες συνθήκες για σύγκριση."
+            : "Optional: retest under comparable conditions for comparison.");
 
     return;
 }
@@ -26507,7 +26504,7 @@ final boolean fresh16 =
             logLabelWarnValue(gr ? "Ένδειξη στάθμης μπαταρίας" : "Battery gauge reading",
                     gr ? "Ασυμφωνία προς επιβεβαίωση" : "Possible discrepancy to verify");
         }
-        if (lab14StressProxyFlag) {
+        if (false && lab14StressProxyFlag) {
             logLabelWarnValue(gr ? "Πρόσθετος δείκτης Lab 14A" : "Lab 14A proxy indicator",
                     gr ? "Καταγράφηκε έμμεση ένδειξη προς επαλήθευση — όχι επιβεβαίωση φυσικής βλάβης"
                        : "An indirect signal was flagged for verification — not proof of physical damage");
@@ -26700,7 +26697,7 @@ final boolean fresh16 =
                 && !chargeEvaluation.unknownChargerWithSlowRate;
         Lab17CombinedConclusion.Decision conclusion = Lab17CombinedConclusion.evaluateDetailed(
                 gr, lab14StressClass, lab14Unstable,
-                lab14CollapseObserved, lab14GaugeDiscrepancy, lab14StressProxyFlag,
+                lab14CollapseObserved, lab14GaugeDiscrepancy, false,
                 lab14ElectricalWarning, lab14StressThermalWarning,
                 lab14ThermalRiseValid, chargeConcern, thermalConcern, completeCoverage);
         // The final plain-language verdict names the measured hot domains.
@@ -26730,7 +26727,7 @@ final boolean fresh16 =
                 Lab17SystemImpactVerdict.evaluate(
                         gr, lab14StressClass,
                         lab14CollapseObserved || lab14GaugeDiscrepancy
-                                || lab14StressProxyFlag || lab14ElectricalWarning,
+                                || lab14ElectricalWarning,
                         chargeConcern, lab17ChargingCoverage,
                         thermalConcern, lab17ThermalCoverage,
                         lab16OsThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE,
