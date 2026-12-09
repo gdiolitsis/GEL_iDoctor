@@ -8,14 +8,14 @@ import java.util.List;
  * An elevated temperature (WATCH band) alone does not reduce this grade.
  *
  * A HIGH zone is a conservative screening band, not an OEM safety limit and
- * not proof of a failed component. Severe Android thermal protection is an
- * actually reported operational limitation. Charging issues are reported with
+ * not proof of a failed component. Android SEVERE status alone is not a grading concern; CRITICAL or higher
+ * establishes a serious reported thermal limitation. Charging issues are reported with
  * retest instructions without attributing them to the phone or charger.
  */
 final class Lab27FunctionGradePolicy {
     static final int CAMERA_FAILURE_CAP = 49;       // D
     static final int LAB9_REPORTED_FAILURE_CAP = 49; // D: user-confirmed functional failure
-    static final int SEVERE_THERMAL_CAP = 49;        // D: OS already protecting
+    static final int CRITICAL_THERMAL_CAP = 49;        // D: OS already protecting
     static final int HIGH_THERMAL_CAP = 65;          // C: serious reading, recheck
     static final int CHARGING_CONCERN_CAP = 80;      // B: observed charging concern
 
@@ -30,8 +30,8 @@ final class Lab27FunctionGradePolicy {
                 case CAMERA:
                     score = Math.min(score, CAMERA_FAILURE_CAP);
                     break;
-                case THERMAL_OS_SEVERE:
-                    score = Math.min(score, SEVERE_THERMAL_CAP);
+                case THERMAL_OS_CRITICAL:
+                    score = Math.min(score, CRITICAL_THERMAL_CAP);
                     break;
                 case CHARGING_OVERHEAT:
                 case CHARGING_DISCONNECT:
