@@ -32,6 +32,27 @@ public final class Lab14HumanVerdict {
             float thermalRiseC,
             float batteryPeakC
     ) {
+        // Legacy call path retained for existing contract tests and callers.
+        return evaluate(greek, stressClass, fullValidRun, systemLimited,
+                voltageDropFlag, swellingProxyFlag, gaugeDiscrepancyFlag,
+                electricalBehaviourFlag, thermalRiseC, batteryPeakC,
+                Float.NaN, Float.NaN);
+    }
+
+    public static Decision evaluate(
+            boolean greek,
+            String stressClass,
+            boolean fullValidRun,
+            boolean systemLimited,
+            boolean voltageDropFlag,
+            boolean swellingProxyFlag,
+            boolean gaugeDiscrepancyFlag,
+            boolean electricalBehaviourFlag,
+            float thermalRiseC,
+            float batteryPeakC,
+            float measuredSagVolts,
+            float measuredRecoveryVolts
+    ) {
         boolean knownClass = "Weak".equals(stressClass) ||
                 "Critical".equals(stressClass) ||
                 "Normal".equals(stressClass) ||
@@ -66,6 +87,51 @@ public final class Lab14HumanVerdict {
             return new Decision(Tone.CAUTION, greek
                     ? "Η θερμοκρασία της μπαταρίας σου αυξήθηκε κατά την καταπόνηση. Αυτό μπορεί να οφείλεται στην έντονη λειτουργία της συσκευής ή σε υψηλή θερμοκρασία του περιβάλλοντος. Άφησε τη συσκευή να κρυώσει σε δροσερό χώρο. Αν βρισκόσουν σε θερμό περιβάλλον, μπορείς να επαναλάβεις το τεστ σε φυσιολογική θερμοκρασία, αφού κρυώσει πλήρως η συσκευή. Αν η αυξημένη θερμοκρασία παραμένει, ζήτησε τη γνώμη ενός τεχνικού."
                     : "Your battery temperature increased during stress. This may be due to demanding activity or a hot environment. Let the device cool in a cooler place. If you were in a hot environment, you can repeat the test after the device cools. If elevated temperature persists, ask a technician.");
+        }
+
+        // Assess sag AND its measured recovery together, rather than alarming
+        // users merely because sag crossed an experimental "Critical" band.
+        // 35 mV near-baseline tolerance is an initial engineering criterion;
+        // it must be calibrated across real devices before release.
+        boolean validSag = Float.isFinite(measuredSagVolts)
+                && measuredSagVolts >= 0.015f && measuredSagVolts < 1f;
+        boolean validRecovery = Float.isFinite(measuredRecoveryVolts)
+                && measuredRecoveryVolts >= 0.002f && measuredRecoveryVolts <= 1f;
+        if (validSag && !validRecovery) {
+            return new Decision(Tone.NEUTRAL, greek
+                    ? "Η πτώση τάσης καταγράφηκε, αλλά δεν μπόρεσα να μετρήσω την ανάκαμψη. Επανέλαβε το τεστ. Αν δεν μετρηθεί ξανά, μπορεί να οφείλεται στο λογισμικό ή στους περιορισμούς του Android. Αγνόησε αυτό το αποτέλεσμα μέτρησης."
+                    : "Voltage sag was recorded, but recovery could not be measured. Repeat the test. If recovery is unavailable again, device software or Android restrictions may be responsible. Ignore this measurement result.");
+        }
+        if (validSag && validRecovery) {
+            float remainingDrop = measuredSagVolts - measuredRecoveryVolts;
+            boolean recoveredNearInitial = Math.abs(remainingDrop) <= 0.035f;
+            if (recoveredNearInitial && !voltageDropFlag
+                    && !gaugeDiscrepancyFlag && !electricalBehaviourFlag) {
+                if (!Float.isFinite(thermalRiseC) || thermalRiseC < -2f
+                        || thermalRiseC > 20f) {
+                    return new Decision(Tone.NEUTRAL, greek
+                            ? "Η τάση ανέκαμψε, αλλά δεν ολοκληρώθηκαν οι θερμικές μετρήσεις."
+                            : "Voltage recovered, but thermal readings were incomplete.");
+                }
+                if (largeTempRise) {
+                    return new Decision(Tone.POSITIVE, greek
+                            ? "Η θερμοκρασία της μπαταρίας σου αυξήθηκε αισθητά κατά την καταπόνηση, αλλά δεν έφτασε σε κρίσιμα επίπεδα. Αν έκανες το τεστ σε θερμό περιβάλλον ή αμέσως μετά από ένα απαιτητικό παιχνίδι, αυτή η αύξηση μπορεί να είναι απολύτως δικαιολογημένη."
+                            : "Your battery temperature rose noticeably during stress, but did not reach critical levels. If you ran the test in a warm environment or right after a demanding game, this increase may be entirely understandable.");
+                }
+                if (measuredSagVolts >= 0.080f) {
+                    return new Decision(Tone.POSITIVE, greek
+                            ? "Η μπαταρία σου παρουσίασε αυξημένη πτώση τάσης στην καταπόνηση, αλλά ανέκαμψε πολύ καλά μετά τη δοκιμή."
+                            : "Your battery showed an increased voltage drop under stress, but recovered very well afterward.");
+                }
+                return new Decision(Tone.POSITIVE, greek
+                        ? "Η μπαταρία σου ανταποκρίθηκε άριστα στην καταπόνηση. Η τάση της επανήλθε κοντά στην αρχική τιμή."
+                        : "Your battery responded very well under stress. Voltage returned close to its initial value.");
+            }
+            if (remainingDrop > 0.035f && measuredSagVolts >= 0.080f) {
+                return new Decision(Tone.CAUTION, greek
+                        ? "Η μπαταρία σου παρουσίασε μεγάλη πτώση τάσης κατά την καταπόνηση. Στη συνέχεια ανέκαμψε, αλλά δεν επανήλθε κοντά στην αρχική της τιμή. Αν παρατηρείς ότι το ποσοστό της μπαταρίας πέφτει απότομα κατά τη χρήση, σκέψου την αντικατάστασή της."
+                        : "Your battery showed a large voltage drop during stress. It recovered partially but did not return close to its initial voltage. If the battery percentage drops suddenly during normal use, consider replacing it.");
+            }
         }
 
         if ("Critical".equals(stressClass) || voltageDropFlag ||
