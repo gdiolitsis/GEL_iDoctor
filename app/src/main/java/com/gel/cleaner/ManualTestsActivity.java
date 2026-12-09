@@ -446,7 +446,7 @@ private float currentStability = Float.NaN;
 private float recoveryRatio = Float.NaN;
 private float energyEfficiency = Float.NaN;
 
-private int swellingScore = 0;
+private 
 
 private boolean isLab14BMode = false;
 
@@ -15328,7 +15328,7 @@ private void lab14LogSave(
             p.edit()
                     .putBoolean("lab14_unstable_measurement", variability)
                     .putBoolean("lab14_collapse_risk", collapse)
-                    .remove("lab14_swelling_risk").putBoolean("lab14_stress_proxy_flag", smartSwelling)
+                    .remove("lab14_swelling_risk").remove("lab14_stress_proxy_flag")
                     .remove("lab14_calibration_drift").putBoolean("lab14_gauge_discrepancy_proxy", calibration)
                     .putBoolean("lab14_battery_auth_suspect", batteryAuthenticitySuspicion)
                     // Persist the same independent thermal/electrical observations
@@ -16885,49 +16885,7 @@ if (!lab14_systemLimited[0] && hasSag) {
 }
 
 // ----------------------------------------------------
-// ESR + TEMP RISE (FINAL)
-// ----------------------------------------------------
-
-if (!lab14_systemLimited[0] &&
-    !Float.isNaN(internalResistance[0]) &&
-    !Float.isNaN(tempStart) &&
-    !Float.isNaN(lab14TempPeak)) {
-
-    float tempRise =
-            lab14TempPeak - tempStart;
-
-    boolean highESR =
-            internalResistance[0] > 0.12f &&
-            internalResistance[0] < 0.30f;
-
-    boolean highThermal =
-            tempRise > 4f &&
-            tempRise < 25f;
-
-    if (highESR && highThermal) {
-        swellingScore++;
-    }
-}
-
-// ----------------------------------------------------
-// THERMAL IMPEDANCE (FINAL)
-// ----------------------------------------------------
-
-if (!Float.isNaN(thermalImpedance[0]) &&
-    !lab14_systemLimited[0]) {
-
-    // moderate thermal impedance signal
-    if (thermalImpedance[0] > 0.35f)
-        swellingScore++;
-
-    // strong thermal impedance signal
-    if (thermalImpedance[0] > 0.60f)
-        swellingScore++;
-}
-
-
-// ----------------------------------------------------
-// HIGH TEMP UNDER LOAD CHECK (FINAL)
+// HIGH TEMP UNDER LOAD CHECK (FINAL)// HIGH TEMP UNDER LOAD CHECK (FINAL)
 // ----------------------------------------------------
 
 float tempNowEngine = getBatteryTempEngineSafe();
@@ -16945,22 +16903,7 @@ if (!Float.isNaN(tempNowEngine) &&
         lab14TempPeak = tempNowEngine;
     }
 
-    float tempRise =
-            lab14TempPeak - tempStart;
 
-    if (!Float.isNaN(tempStart) &&
-        !Float.isNaN(lab14TempPeak) &&
-        !Float.isNaN(internalResistance[0]) &&
-        internalResistance[0] > 0f &&
-        !lab14_systemLimited[0]) {
-
-        // anomalous heat despite low ESR
-        if (tempRise > 6f &&
-            internalResistance[0] < 0.12f) {
-
-            swellingScore++;
-        }
-    }
 }
 
 // ----------------------------------------------------
@@ -17194,62 +17137,8 @@ if (!Float.isNaN(lab14TempPeak) &&
 }
 
 // ----------------------------------------------------
-// SMART SWELLING
-// ----------------------------------------------------
-
-float tempDelta =
-        (!Float.isNaN(tempStart) &&
-         !Float.isNaN(lab14TempPeak))
-                ? Math.max(
-                        0f,
-                        lab14TempPeak - tempStart
-                  )
-                : Float.NaN;
-
-float rMilli =
-        !Float.isNaN(internalResistance[0])
-                ? internalResistance[0] * 1000f
-                : Float.NaN;
-
-if (!Float.isNaN(rMilli) &&
-    (rMilli < 1f || rMilli > 400f)) {
-
-    rMilli = Float.NaN;
-}
-
-float currentSafe =
-        (!Float.isNaN(currentNow) &&
-         Math.abs(currentNow) > 50f)
-                ? currentNow
-                : Float.NaN;
-
-double drainSafe =
-        (!Double.isNaN(drainPercentPerHour) &&
-         drainPercentPerHour > 0)
-                ? drainPercentPerHour
-                : Double.NaN;
-
+// No physical swelling can be inferred from stress readings.
 boolean smartSwelling = false;
-
-if (hasSag &&
-    finalSag >= 0.06f &&
-    finalSag < 1.0f &&
-    validDrain &&
-    !lab14_systemLimited[0]) {
-
-    smartSwelling =
-            detectSwellingSmart(
-                    finalSag,
-                    tempDelta,
-                    currentSafe,
-                    rMilli,
-                    drainSafe
-            );
-}
-
-if (smartSwelling) {
-    health -= 10f;
-}
 
 // ----------------------------------------------------
 // CLAMP
@@ -18955,44 +18844,8 @@ private float estimateDynamicCurrentMilliAmp(
 }
 
 // =====================================================
-// SMART SWELLING DETECTION (FIXED)
-// =====================================================
-private boolean detectSwellingSmart(
-        float sag,
-        float tempDelta,
-        float estimatedCurrentMa,
-        float rdynMilli, // 🔴 mΩ explicitly
-        double drainPercentPerHour
-) {
-
-    int score = 0;
-
-    // 1. High sag
-    if (!Float.isNaN(sag) && sag > 0.12f)
-        score++;
-
-    // 2. Thermal rise
-    if (!Float.isNaN(tempDelta) && tempDelta > 8f)
-        score++;
-
-    // 3. Resistance (mΩ)
-    if (!Float.isNaN(rdynMilli) && rdynMilli > 120f)
-        score++;
-
-    // 4. Drain instability
-    if (!Double.isNaN(drainPercentPerHour) &&
-        drainPercentPerHour > 40.0) {
-        score++;
-    }
-
-    // 5. High current stress
-    if (!Float.isNaN(estimatedCurrentMa) &&
-        estimatedCurrentMa > 2500f)
-        score++;
-
-    return score >= 3;
-}
-
+REMOVED: physical swelling is not measurable by Lab14A.
+// ============================================================
 private void updateLab14LiveStats() {
 
 // 🔴 HARD STOP FAILSAFE (CRITICAL)
