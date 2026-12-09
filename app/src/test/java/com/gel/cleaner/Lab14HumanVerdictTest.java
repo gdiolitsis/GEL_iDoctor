@@ -68,8 +68,9 @@ public final class Lab14HumanVerdictTest {
         Lab14HumanVerdict.Decision d = Lab14HumanVerdict.evaluate(
                 true, "Normal", true, false, false, false, false, false, 2f, 46f);
         assertEquals(Lab14HumanVerdict.Tone.CAUTION, d.tone);
-        assertTrue(d.message.contains("μέγιστη θερμοκρασία"));
-        assertTrue(d.message.contains("αυξημένη"));
+        assertTrue(d.message.contains("Η θερμοκρασία της μπαταρίας σου αυξήθηκε"));
+        assertTrue(d.message.contains("Άφησε τη συσκευή να κρυώσει"));
+        assertTrue(d.message.contains("Αν η αυξημένη θερμοκρασία παραμένει"))
         assertFalse(d.message.contains("μεγάλη άνοδος"));
     }
 
