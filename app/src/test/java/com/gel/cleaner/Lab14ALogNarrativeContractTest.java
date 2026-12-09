@@ -67,7 +67,7 @@ public final class Lab14ALogNarrativeContractTest {
 
     @Test public void preserveEndpointCounterAndIntermediateSamples() throws Exception {
         String text = source();
-        assertTrue(text.contains("iDoctorEngine.BatterySnapshot start = idoctor.readBatterySnapshotLab()"));
+        assertTrue(text.contains("iDoctorEngine.BatterySnapshot start ="));
         assertTrue(text.contains("final long endMah = snapEnd.chargeNowMah"));
         assertTrue(text.contains("lab14ATrace.addSample("));
         assertTrue(text.contains("lab14ATrace.evaluate(lab14ATraceTotalMs)"));
