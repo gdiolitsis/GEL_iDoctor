@@ -21,9 +21,9 @@ public final class Lab14VoltageDropEvidenceTest {
         Lab14HumanVerdict.Decision d = Lab14HumanVerdict.evaluate(true, "Weak",
                 true, false, voltageConcern, false, false, false, 3.0f, 40.0f);
         assertEquals(Lab14HumanVerdict.Tone.POSITIVE, d.tone);
-        assertTrue(d.message.contains("ενδείξεις φυσιολογικής φθοράς"));
+        assertTrue(d.message.contains("σημάδια φυσιολογικής φθοράς"));
         assertTrue(d.message.contains("Μπορείς να συνεχίσεις"));
-        assertTrue(d.message.contains("εφόσον"));
+        assertFalse(d.message.contains("διόγκωση"));
     }
 
     @Test public void weakAbsoluteRecoveryPlusHighSagRemainsWarning() {
