@@ -14,12 +14,12 @@ public final class Lab14HumanVerdictTest {
                 flag == 0, flag == 1, flag == 2, flag == 3, 3f, 38f);
     }
 
-    @Test public void normalWearIsYellowAndDoesNotTriggerRepeatOrReplacement() {
+    @Test public void normalWearIsPositiveAndDoesNotRequireReplacement() {
         Lab14HumanVerdict.Decision d = verdict("Weak", 3f, 40f);
-        assertEquals(Lab14HumanVerdict.Tone.CAUTION, d.tone);
+        assertEquals(Lab14HumanVerdict.Tone.POSITIVE, d.tone);
         assertTrue(d.message.contains("σημάδια φυσιολογικής φθοράς"));
-        assertTrue(d.message.contains("χωρίς να επαναλάβεις το τεστ"));
-        assertTrue(d.message.contains("το 14Α δεν μετρά πόσες ώρες έχασε"));
+        assertTrue(d.message.contains("ανταποκρίθηκε αξιόπιστα"));
+        assertTrue(d.message.contains("δεν μετρά πόσες ώρες έχει χάσει"));
     }
 
     @Test public void normalGoodExcellentAllReceivePositiveButNotAbsoluteSafetyClaim() {
@@ -27,7 +27,7 @@ public final class Lab14HumanVerdictTest {
             Lab14HumanVerdict.Decision d = verdict(category, 2f, 37f);
             assertEquals(category, Lab14HumanVerdict.Tone.POSITIVE, d.tone);
             assertTrue(d.message.contains("Δεν χρειάζεται κάποια ενέργεια"));
-            assertTrue(d.message.contains("δεν μετρά ακριβές ποσοστό υγείας"));
+            assertTrue(d.message.contains("ανταποκρίθηκε άριστα"));
             assertFalse(d.message.contains("άψογα"));
         }
     }
@@ -103,7 +103,7 @@ public final class Lab14HumanVerdictTest {
             assertEquals(Lab14HumanVerdict.Tone.NEUTRAL, d.tone);
             assertFalse(d.message.contains("πρέπει να αλλάξεις μπαταρία"));
         }
-        assertTrue(limited.message.contains("μείωσε αυτόματα την καταπόνηση"));
+        assertTrue(limited.message.contains("Το σύστημα Android περιόρισε την καταπόνηση"));
         assertTrue(unknown.message.contains("Δυστυχώς δεν κατάφερα"));
     }
 
