@@ -1,0 +1,49 @@
+name: One-time cleanup merged Lab14A voltage branch and superseded APKs
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/one-time-cleanup-lab14a-voltage-20261209.yml'
+permissions:
+  contents: write
+  actions: write
+jobs:
+  cleanup:
+    if: github.repository == 'gdiolitsis/GEL_iDoctor' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Remove merged branch and old artifacts, preserve newest three
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          branch='fix/lab14a-voltage-reassurance-20261209'
+          expected='73513fa400a8b87179ffb03dbbc1e5354e2627cf'
+          test "$(gh api "repos/$GH_REPO/pulls/224" --jq .merged)" = true
+          test "$(gh api "repos/$GH_REPO/branches/$branch" --jq .commit.sha)" = "$expected"
+          gh api -X DELETE "repos/$GH_REPO/git/refs/heads/$branch"
+          echo "DELETED_BRANCH=$branch"
+          python3 - <<'PY'
+          import json, os, urllib.request
+          repo=os.environ['GH_REPO'];token=os.environ['GH_TOKEN']
+          root='https://api.github.com/repos/'+repo
+          keep={16291781518,16279611324,16273955098}
+          def req(method,path):
+              r=urllib.request.Request(root+path,method=method,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','User-Agent':'gel-artifact-tidy'})
+              with urllib.request.urlopen(r,timeout=30) as resp:
+                  data=resp.read()
+                  return json.loads(data) if data else None
+          arts=[]
+          for page in range(1,10):
+              part=req('GET',f'/actions/artifacts?per_page=100&page={page}')['artifacts']
+              arts.extend(part)
+              if len(part)<100: break
+          apk=sorted((x for x in arts if 'apk' in x['name'].lower() and not x['expired']),key=lambda x:x['created_at'],reverse=True)
+          assert {x['id'] for x in apk[:3]}==keep,'STOP: three newest APKs changed; no artifact deletion'
+          for x in apk[3:]:
+              req('DELETE',f"/actions/artifacts/{x['id']}")
+              print('DELETED_OLD_APK',x['id'],x['name'])
+          print('PRESERVED_THREE',sorted(keep),'DELETED_COUNT',len(apk)-3)
+          PY
