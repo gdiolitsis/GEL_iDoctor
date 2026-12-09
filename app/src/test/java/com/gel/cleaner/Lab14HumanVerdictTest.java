@@ -34,10 +34,12 @@ public final class Lab14HumanVerdictTest {
 
     @Test public void criticalVoltageSagDoesNotRequireRetestOrReplacement() {
         Lab14HumanVerdict.Decision d = verdict("Critical", 2f, 39f);
-        assertEquals(Lab14HumanVerdict.Tone.CAUTION, d.tone);
-        assertTrue(d.message.contains("Δεν έχουμε επιβεβαιώσει επαρκή επαναφορά"));
-        assertTrue(d.message.contains("ούτε χρειάζεται να επαναλάβεις"));
-        assertTrue(d.message.contains("δεν σημαίνει υποχρεωτική αλλαγή"));
+        assertEquals(Lab14HumanVerdict.Tone.NEUTRAL, d.tone);
+        assertTrue(d.message.contains("αυξημένη πτώση τάσης"));
+        assertTrue(d.message.contains("δεν αποδεικνύει βλάβη"));
+        assertTrue(d.message.contains("δεν δικαιολογεί αντικατάσταση μπαταρίας ή νέο τεστ"));
+        assertTrue(d.message.contains("Αν η συσκευή λειτουργεί κανονικά"));
+        assertFalse(d.message.contains("συζήτησε το ενδεχόμενο αντικατάστασης"));
     }
 
     @Test public void electricalFlagsAreDistinctAndNoSwellingProxyIsEvaluated() {
@@ -55,9 +57,29 @@ public final class Lab14HumanVerdictTest {
     @Test public void confirmedRecoveryChangesCriticalMessageButNotTone() {
         Lab14HumanVerdict.Decision recovered = Lab14HumanVerdict.evaluate(true,
                 "Critical", true, false, false, true, false, false, 2f, 38f);
-        assertEquals(Lab14HumanVerdict.Tone.CAUTION, recovered.tone);
+        assertEquals(Lab14HumanVerdict.Tone.NEUTRAL, recovered.tone);
         assertTrue(recovered.message.contains("επέστρεψε κοντά στην αρχική της τιμή"));
-        assertTrue(recovered.message.contains("όχι απόδειξη ότι η μπαταρία είναι σαν καινούργια"));
+        assertTrue(recovered.message.contains("δεν δικαιολογεί από μόνη της αντικατάσταση μπαταρίας ή νέο τεστ"));
+    }
+
+    @Test public void elevatedSagWithoutOtherFlagsDoesNotSuggestReplacementInEitherLanguage() {
+        for (boolean greek : new boolean[] {true, false}) {
+            for (boolean returned : new boolean[] {true, false}) {
+                Lab14HumanVerdict.Decision d = Lab14HumanVerdict.evaluate(greek,
+                        "Critical", true, false, false, returned, false, false, 0f, 35f);
+                assertEquals(Lab14HumanVerdict.Tone.NEUTRAL, d.tone);
+                assertFalse(d.message.contains("consider whether replacement"));
+                assertFalse(d.message.contains("συζήτησε το ενδεχόμενο"));
+                assertTrue(d.message.contains(greek ? "δεν δικαιολογεί" : "does not"));
+            }
+        }
+        // Independent thermal/electrical flags continue to take precedence.
+        Lab14HumanVerdict.Decision hot = Lab14HumanVerdict.evaluate(true,
+                "Critical", true, false, false, false, false, false, 0f, 50f);
+        assertEquals(Lab14HumanVerdict.Tone.CAUTION, hot.tone);
+        Lab14HumanVerdict.Decision electrical = Lab14HumanVerdict.evaluate(true,
+                "Critical", true, false, false, false, false, true, 0f, 35f);
+        assertEquals(Lab14HumanVerdict.Tone.CAUTION, electrical.tone);
     }
 
     @Test public void highPeakIsNotConfusedWithRise() {
