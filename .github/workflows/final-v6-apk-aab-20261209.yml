@@ -1,4 +1,4 @@
-name: GEL iDoctor v6.0 final candidate — signed APK and AAB
+name: GEL iDoctor v6.0 final candidate — signed APK and AAB (mirror retry)
 on:
   push:
     branches: [main]
@@ -62,6 +62,7 @@ jobs:
           grep -F 'if (isChargingNowSafe() && !qaStartupOnly)' app/src/main/java/com/gel/cleaner/ManualTestsActivity.java
           grep -F 'getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE' app/src/main/java/com/gel/cleaner/ManualTestsActivity.java
           echo 'QA_RELEASE_GUARDS=PASS'
+      # Re-run against mirrored Maven dependencies after upstream Maven 429 throttling.
       - name: Verify Lab14A approved verdict JVM regression
         run: |
           set -euo pipefail
