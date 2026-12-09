@@ -688,6 +688,13 @@ private void showUninstallConfirmDialog() {
 private void showContinueGuidedDialog() {
 
     final boolean gr = AppLang.isGreek(this);
+    final String greekPrompt = "Θέλεις να συνεχίσεις με την επόμενη εφαρμογή;";
+    final String englishPrompt = "Continue with next app?";
+    final int dialogWidth = Math.min(dp(360),
+            dp(getResources().getConfiguration().screenWidthDp) - dp(32));
+    final int sidePadding = dp(22);
+    final int contentWidth = dialogWidth - 2 * sidePadding;
+    final int buttonGap = dp(16);
 
     AlertDialog.Builder b =
             new AlertDialog.Builder(
@@ -697,7 +704,7 @@ private void showContinueGuidedDialog() {
 
     LinearLayout root = new LinearLayout(this);
     root.setOrientation(LinearLayout.VERTICAL);
-    root.setPadding(dp(22), dp(20), dp(22), dp(18));
+    root.setPadding(sidePadding, dp(20), sidePadding, dp(18));
 
     GradientDrawable bg = new GradientDrawable();
     bg.setColor(0xFF101010);
@@ -706,62 +713,70 @@ private void showContinueGuidedDialog() {
     root.setBackground(bg);
 
     TextView msg = new TextView(this);
-    msg.setText(gr
-            ? "Θέλεις να συνεχίσεις με την επόμενη εφαρμογή;"
-            : "Continue with next app?");
     msg.setTextColor(Color.WHITE);
     msg.setTextSize(16f);
     msg.setGravity(Gravity.CENTER);
     msg.setPadding(0, 0, 0, dp(18));
-    root.addView(msg);
+    // Reserve room for the longer prompt at the current width and font scale.
+    int messageWidthSpec = View.MeasureSpec.makeMeasureSpec(contentWidth, View.MeasureSpec.EXACTLY);
+    int wrapHeightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
+    msg.setText(greekPrompt);
+    msg.measure(messageWidthSpec, wrapHeightSpec);
+    int greekHeight = msg.getMeasuredHeight();
+    msg.setText(englishPrompt);
+    msg.measure(messageWidthSpec, wrapHeightSpec);
+    msg.setMinimumHeight(Math.max(greekHeight, msg.getMeasuredHeight()));
+    msg.setText(gr ? greekPrompt : englishPrompt);
+    root.addView(msg, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
     LinearLayout row = new LinearLayout(this);
-    row.setOrientation(LinearLayout.HORIZONTAL);
     row.setGravity(Gravity.CENTER);
 
-    LinearLayout.LayoutParams lp =
-            new LinearLayout.LayoutParams(0,
-                    LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-    lp.setMargins(dp(8), 0, dp(8), 0);
+    Button stop = new GelButton(this);
+    stop.setText(gr ? "ΔΙΑΚΟΠΗ" : "STOP");
+    stop.setAllCaps(false);
+    stop.setTypeface(null, Typeface.BOLD);
+    stop.setTextColor(Color.WHITE);
 
-Button stop = new com.gel.cleaner.GelButton(this);
-stop.setText(gr ? "ΔΙΑΚΟΠΗ" : "STOP");
-stop.setAllCaps(false);
-stop.setTypeface(null, Typeface.BOLD);
-stop.setTextColor(Color.WHITE);
-stop.setLayoutParams(lp);
+    GradientDrawable stopBg = new GradientDrawable();
+    stopBg.setColor(0xFFC62828);
+    stopBg.setCornerRadius(dp(10));
+    stopBg.setStroke(dp(3), 0xFFFFD700);
+    stop.setBackground(stopBg);
 
-GradientDrawable stopBg = new GradientDrawable();
-stopBg.setColor(0xFFC62828); // GEL red
-stopBg.setCornerRadius(dp(10));
-stopBg.setStroke(dp(3), 0xFFFFD700);
-stop.setBackground(stopBg);
+    Button cont = new GelButton(this);
+    cont.setText(gr ? "ΣΥΝΕΧΕΙΑ" : "CONTINUE");
+    cont.setAllCaps(false);
+    cont.setTypeface(null, Typeface.BOLD);
+    cont.setTextColor(Color.WHITE);
 
+    GradientDrawable contBg = new GradientDrawable();
+    contBg.setColor(0xFF00E676);
+    contBg.setCornerRadius(dp(10));
+    contBg.setStroke(dp(3), 0xFFFFD700);
+    cont.setBackground(contBg);
 
-Button cont = new com.gel.cleaner.GelButton(this);
-cont.setText(gr ? "ΣΥΝΕΧΕΙΑ" : "CONTINUE");
-cont.setAllCaps(false);
-cont.setTypeface(null, Typeface.BOLD);
-cont.setTextColor(Color.WHITE); // ⚠ ΛΕΥΚΑ ΓΡΑΜΜΑΤΑ
-cont.setLayoutParams(lp);
-
-GradientDrawable contBg = new GradientDrawable();
-contBg.setColor(0xFF00E676); // GEL neon green (ίδιο με usage dialog)
-contBg.setCornerRadius(dp(10));
-contBg.setStroke(dp(3), 0xFFFFD700);
-cont.setBackground(contBg);
-
-    row.addView(stop);
-    row.addView(cont);
-    root.addView(row);
+    int stopWidth = guidedActionWidth(stop, "ΔΙΑΚΟΠΗ", "STOP");
+    int continueWidth = guidedActionWidth(cont, "ΣΥΝΕΧΕΙΑ", "CONTINUE");
+    // Stack the actions on narrow screens or at large font sizes.
+    boolean stack = 2 * Math.max(stopWidth, continueWidth) + buttonGap > contentWidth;
+    row.setOrientation(stack ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+    int buttonWidth = stack ? LinearLayout.LayoutParams.MATCH_PARENT : 0;
+    float buttonWeight = stack ? 0f : 1f;
+    LinearLayout.LayoutParams stopParams = new LinearLayout.LayoutParams(
+            buttonWidth, LinearLayout.LayoutParams.WRAP_CONTENT, buttonWeight);
+    LinearLayout.LayoutParams continueParams = new LinearLayout.LayoutParams(
+            buttonWidth, LinearLayout.LayoutParams.WRAP_CONTENT, buttonWeight);
+    continueParams.setMarginStart(stack ? 0 : buttonGap);
+    continueParams.topMargin = stack ? buttonGap : 0;
+    row.addView(stop, stopParams);
+    row.addView(cont, continueParams);
+    root.addView(row, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
     b.setView(root);
     AlertDialog d = b.create();
-
-    if (d.getWindow() != null) {
-        d.getWindow().setBackgroundDrawable(
-                new ColorDrawable(Color.TRANSPARENT));
-    }
 
     stop.setOnClickListener(v -> {
         guidedActive = false;
@@ -776,8 +791,19 @@ cont.setBackground(contBg);
     });
 
     d.show();
+    if (d.getWindow() != null) {
+        d.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        d.getWindow().setLayout(dialogWidth, LinearLayout.LayoutParams.WRAP_CONTENT);
+    }
 
-    com.gel.cleaner.GelButtonLayout.fitDialog(d);
+    GelButtonLayout.fitDialog(d);
+}
+
+private int guidedActionWidth(Button button, String greek, String english) {
+    float textWidth = Math.max(button.getPaint().measureText(greek),
+            button.getPaint().measureText(english));
+    return (int) Math.ceil(textWidth) + button.getCompoundPaddingLeft()
+            + button.getCompoundPaddingRight();
 }
 
     // ============================================================
