@@ -39,8 +39,8 @@ public final class Lab14HumanVerdict {
         // itself did not provide enough electrical evidence.
         if (Float.isFinite(batteryPeakC) && batteryPeakC >= 50f) {
             return result(Tone.CAUTION, greek,
-                    "Η μπαταρία έφτασε σε πολύ υψηλή θερμοκρασία. Σταμάτησε την καταπόνηση και άφησε τη συσκευή να κρυώσει. Μην επαναλάβεις τώρα το τεστ, ακόμη κι αν κάνεις επανεκκίνηση: μπορεί να την επιβαρύνεις ξανά. Αν η υψηλή θερμοκρασία επιμένει, αν υπάρξει διόγκωση ή ασυνήθιστη οσμή, σταμάτησε τη χρήση και ζήτησε τεχνικό έλεγχο. Η θερμοκρασία μόνη της δεν αποδεικνύει ότι πρέπει να αλλαχτεί η μπαταρία.",
-                    "The battery reached a very high temperature. Stop the stress test and let the device cool. Do not immediately rerun it, even after restarting the phone, as this could stress it again. If unusual heat persists, or you notice swelling or an unusual smell, stop use and seek technical assessment. High temperature alone does not prove that the battery needs replacement.");
+                    "Η μπαταρία έφτασε σε πολύ υψηλή θερμοκρασία. Σταμάτησε την καταπόνηση και άφησε τη συσκευή να κρυώσει. Μην επαναλάβεις τώρα το τεστ, ακόμη κι αν κάνεις επανεκκίνηση: μπορεί να την επιβαρύνεις ξανά. Αν η υψηλή θερμοκρασία επιμένει στην κανονική χρήση, σταμάτησε τη χρήση και ζήτησε τεχνικό έλεγχο. Η θερμοκρασία μόνη της δεν αποδεικνύει ότι πρέπει να αλλαχτεί η μπαταρία.",
+                    "The battery reached a very high temperature. Stop the stress test and let the device cool. Do not immediately rerun it, even after restarting the phone, as this could stress it again. If unusual heat persists during normal use, stop use and seek technical assessment. High temperature alone does not prove that the battery needs replacement.");
         }
         if (Float.isFinite(batteryPeakC) && batteryPeakC >= 45f) {
             return result(Tone.CAUTION, greek,
@@ -50,8 +50,8 @@ public final class Lab14HumanVerdict {
 
         if (systemLimited) {
             return result(Tone.NEUTRAL, greek,
-                    "Το κινητό μείωσε αυτόματα την καταπόνηση για να προστατεύσει τη λειτουργία του. Έτσι δεν έχουμε αρκετά στοιχεία για να κρίνουμε την μπαταρία. Αυτό δεν σημαίνει ότι είναι χαλασμένη ή ότι πρέπει να αλλαχτεί. Δεν χρειάζεται να επαναλάβεις αμέσως τη δοκιμή· αν έχεις προβλήματα στην καθημερινή χρήση, ζήτησε τεχνικό έλεγχο.",
-                    "The phone automatically limited the workload, so this test cannot assess the battery reliably. That does not mean the battery is broken or needs replacing. You do not need to rerun it immediately; seek assessment if you have problems in everyday use.");
+                    "Το σύστημα Android περιόρισε την καταπόνηση της συσκευής σου, με αποτέλεσμα να μην ολοκληρωθούν οι μετρήσεις που χρειαζόμουν. Αυτό μπορεί να οφείλεται στις ρυθμίσεις προστασίας ή εξοικονόμησης ενέργειας. Δεν μπορώ να αξιολογήσω την μπαταρία από αυτή τη δοκιμή και το αποτέλεσμα δεν σημαίνει ότι υπάρχει βλάβη. Δεν χρειάζεται άμεση επανάληψη.",
+                    "Android limited the device workload, preventing completion of the measurements needed. Device protection or power-saving settings may have contributed. This test cannot assess the battery, and the incomplete result does not indicate a fault. An immediate repeat is not needed.");
         }
         boolean knownClass = "Weak".equals(stressClass)
                 || "Critical".equals(stressClass)
@@ -95,12 +95,12 @@ public final class Lab14HumanVerdict {
                     "We recorded electrical readings, but the temperature change could not be assessed reliably, so we cannot give an overall assessment. This does not mean the battery needs replacing. Retesting is optional, not required; seek assessment if you have everyday-use problems.");
         }
         if ("Weak".equals(stressClass)) {
-            return result(Tone.CAUTION, greek,
-                    "Φίλε, η μπαταρία σου δείχνει σημάδια φυσιολογικής φθοράς, αλλά ανταποκρίθηκε ικανοποιητικά σε αυτή τη δοκιμή χωρίς άλλες ανησυχητικές ενδείξεις. Με τον χρόνο μπορεί να έχει μειωθεί η αυτονομία της — το 14Α δεν μετρά πόσες ώρες έχασε. Αν εξακολουθεί να σε εξυπηρετεί, μπορείς να την κρατήσεις χωρίς να επαναλάβεις το τεστ. Αν θέλεις μεγαλύτερη αυτονομία, μπορείς να επιλέξεις αντικατάσταση. Δεν μπορούμε όμως να υποσχεθούμε ότι δεν θα παρουσιάσει ποτέ άλλο πρόβλημα.",
-                    "Your battery shows signs consistent with normal wear but responded satisfactorily in this test, without other concerning readings. Battery life may decrease over time; Lab 14A does not measure the hours lost. If it still meets your needs, you can keep using it without repeating the test. Replacement is an option if you want longer battery life. No test can promise that future problems will never occur.");
+            return result(Tone.POSITIVE, greek,
+                    "Η μπαταρία σου έχει σημάδια φυσιολογικής φθοράς, αλλά ανταποκρίθηκε αξιόπιστα στην καταπόνηση. Στη συγκεκριμένη δοκιμή δεν βρέθηκε άλλο πρόβλημα καλής λειτουργίας. Η αυτονομία της μπορεί να έχει μειωθεί, αλλά το 14Α δεν μετρά πόσες ώρες έχει χάσει. Μπορείς να συνεχίσεις να τη χρησιμοποιείς. Αν θέλεις μεγαλύτερη αυτονομία, μπορείς να επιλέξεις αντικατάσταση.",
+                    "Your battery shows signs consistent with normal wear, but responded reliably under stress. No additional functional concern was found in this test. Runtime may have decreased, although Lab 14A does not measure hours lost. You may continue using it. Replacement is an option if you want longer runtime.");
         }
         return result(Tone.POSITIVE, greek,
-                "Η μπαταρία σου ανταποκρίθηκε πολύ καλά στην καταπόνηση και οι μετρήσεις της συγκεκριμένης δοκιμής είναι φυσιολογικές. Δεν χρειάζεται κάποια ενέργεια ή δεύτερος έλεγχος από αυτό το αποτέλεσμα. Αυτό δεν πιστοποιεί ότι η μπαταρία είναι σαν καινούργια ή ότι δεν θα παρουσιάσει ποτέ πρόβλημα.",
-                "Your battery responded very well under stress, with normal readings in this test. No action or second test is needed based on these results. This does not certify that the battery is like new or that future problems are impossible.");
+                "Η μπαταρία σου ανταποκρίθηκε άριστα στην καταπόνηση. Οι μετρήσεις της συγκεκριμένης δοκιμής ήταν φυσιολογικές. Δεν χρειάζεται κάποια ενέργεια από αυτό το αποτέλεσμα.",
+                "Your battery responded excellently under stress, with normal readings in this test. No action is needed based on this result.");
     }
 }
