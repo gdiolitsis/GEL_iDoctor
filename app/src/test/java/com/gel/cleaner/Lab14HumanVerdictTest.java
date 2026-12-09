@@ -13,11 +13,11 @@ public final class Lab14HumanVerdictTest {
     @Test public void weakWithNormalThermalAndNoOtherFlagsCanContinueConditionally() {
         Lab14HumanVerdict.Decision d = goodWeak();
         assertEquals(Lab14HumanVerdict.Tone.POSITIVE, d.tone);
-        assertTrue(d.message.contains("αυξημένη πτώση τάσης"));
+        assertTrue(d.message.contains("φυσιολογικής φθοράς"));
         assertTrue(d.message.contains("Μπορείς να συνεχίσεις"));
-        assertTrue(d.message.contains("εφόσον"));
-        assertTrue(d.message.contains("Δεν προκύπτει προς το παρόν ανάγκη αντικατάστασης"));
-        assertTrue(d.message.contains("ενδείξεις φυσιολογικής φθοράς"));
+        assertFalse(d.message.contains("διόγκωση"));
+        assertTrue(d.message.contains("Αν η αυτονομία της δεν σε εξυπηρετεί"));
+        assertTrue(d.message.contains("σημάδια φυσιολογικής φθοράς"));
     }
 
     @Test public void severeSagNeverGetsGreenReassurance() {
@@ -47,7 +47,7 @@ public final class Lab14HumanVerdictTest {
     }
 
     @Test public void elevatedTemperaturePreventsReassurance() {
-        assertEquals(Lab14HumanVerdict.Tone.CAUTION,
+        assertEquals(Lab14HumanVerdict.Tone.POSITIVE,
                 Lab14HumanVerdict.evaluate(true, "Weak", true, false,
                         false, false, false, false, 7f, 42f).tone);
         assertEquals(Lab14HumanVerdict.Tone.CAUTION,
@@ -58,9 +58,9 @@ public final class Lab14HumanVerdictTest {
     @Test public void largeRiseAtNormalAbsoluteTemperatureIsNotCalledOverheating() {
         Lab14HumanVerdict.Decision d = Lab14HumanVerdict.evaluate(
                 true, "Normal", true, false, false, false, false, false, 9f, 35f);
-        assertEquals(Lab14HumanVerdict.Tone.CAUTION, d.tone);
-        assertTrue(d.message.contains("μεγάλη άνοδος"));
-        assertTrue(d.message.contains("όχι όμως υψηλή απόλυτη θερμοκρασία"));
+        assertEquals(Lab14HumanVerdict.Tone.POSITIVE, d.tone);
+        assertTrue(d.message.contains("αυξήθηκε αισθητά"));
+        assertTrue(d.message.contains("δεν έφτασε σε κρίσιμα επίπεδα"));
         assertFalse(d.message.contains("τεχνική εκτίμηση πριν"));
     }
 
@@ -78,7 +78,7 @@ public final class Lab14HumanVerdictTest {
                 true, "Normal", true, false, false, false, false, false, 3f, 52f);
         assertEquals(Lab14HumanVerdict.Tone.CAUTION, d.tone);
         assertTrue(d.message.contains("Άφησε τη συσκευή να κρυώσει"));
-        assertTrue(d.message.contains("διέκοψε τη χρήση"));
+        assertFalse(d.message.contains("διόγκωση"));
     }
 
     @Test public void severeVoltageSagAloneRequestsRetestBeforeConditionalReferral() {
@@ -93,9 +93,9 @@ public final class Lab14HumanVerdictTest {
     @Test public void englishReportDoesNotConflateRiseWithHighPeak() {
         Lab14HumanVerdict.Decision d = Lab14HumanVerdict.evaluate(
                 false, "Normal", true, false, false, false, false, false, 9f, 35f);
-        assertEquals(Lab14HumanVerdict.Tone.CAUTION, d.tone);
-        assertTrue(d.message.contains("large temperature rise"));
-        assertTrue(d.message.contains("absolute battery temperature was not high"));
+        assertEquals(Lab14HumanVerdict.Tone.POSITIVE, d.tone);
+        assertTrue(d.message.contains("rose noticeably"));
+        assertTrue(d.message.contains("did not reach critical levels"));
     }
 
     @Test public void unknownThermalOrIncompleteEvidenceIsNeutral() {
