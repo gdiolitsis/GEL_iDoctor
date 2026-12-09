@@ -38,10 +38,15 @@ public final class Lab14HumanVerdict {
                 "Good".equals(stressClass) ||
                 "Excellent".equals(stressClass);
 
-        if (!fullValidRun || systemLimited || !knownClass) {
+        if (systemLimited) {
             return new Decision(Tone.NEUTRAL, greek
-                    ? "Τα διαθέσιμα στοιχεία δεν επαρκούν για συμπέρασμα από αυτή τη δοκιμή. Επανάλαβέ τη σε συγκρίσιμες συνθήκες. Δεν τεκμηριώνεται από αυτό ανάγκη επισκευής ή αντικατάστασης."
-                    : "This trial did not provide enough evidence for a conclusion. Repeat under comparable conditions; it does not establish a need for repair or replacement.");
+                    ? "Το Android περιόρισε την καταπόνηση και δεν ολοκληρώθηκαν οι μετρήσεις. Αυτό μπορεί να οφείλεται στις ρυθμίσεις προστασίας ή εξοικονόμησης ενέργειας της συσκευής σου. Επανέλαβε το τεστ όταν οι συνθήκες είναι κατάλληλες. Αν δεν ολοκληρωθούν ξανά οι μετρήσεις, αγνόησε το αποτέλεσμα αυτής της δοκιμής."
+                    : "Android limited the stress test, so the required measurements were incomplete. This may be due to device protection or power-saving settings. Repeat the test under suitable conditions. If measurements are incomplete again, ignore this test result.");
+        }
+        if (!fullValidRun || !knownClass) {
+            return new Decision(Tone.NEUTRAL, greek
+                    ? "Δεν ολοκληρώθηκαν οι μετρήσεις που χρειάζομαι για αξιόπιστο συμπέρασμα. Επανέλαβε το τεστ. Αν δεν ολοκληρωθεί ξανά, αγνόησε το αποτέλεσμα της συγκεκριμένης δοκιμής."
+                    : "Not all required measurements were completed. Repeat the test. If it remains incomplete, ignore this particular test result.");
         }
 
         // A large TEMPERATURE RISE is not the same as a HIGH ABSOLUTE
@@ -59,8 +64,8 @@ public final class Lab14HumanVerdict {
 
         if (highAbsoluteTemp) {
             return new Decision(Tone.CAUTION, greek
-                    ? "Η μέγιστη θερμοκρασία της μπαταρίας ήταν αυξημένη. Η μέτρηση δεν αποδεικνύει φθορά, αλλά συνιστάται ψύξη και επανάληψη σε συγκρίσιμες συνθήκες. Ζήτησε τεχνικό έλεγχο αν επανεμφανιστεί ή υπάρχουν συμπτώματα."
-                    : "Peak battery temperature was elevated. This does not establish wear; allow cooling and retest under comparable conditions. Seek technical assessment if it recurs or symptoms occur.");
+                    ? "Η θερμοκρασία της μπαταρίας σου αυξήθηκε κατά την καταπόνηση. Αυτό μπορεί να οφείλεται στην έντονη λειτουργία της συσκευής ή σε υψηλή θερμοκρασία του περιβάλλοντος. Άφησε τη συσκευή να κρυώσει σε δροσερό χώρο. Αν βρισκόσουν σε θερμό περιβάλλον, μπορείς να επαναλάβεις το τεστ σε φυσιολογική θερμοκρασία, αφού κρυώσει πλήρως η συσκευή. Αν η αυξημένη θερμοκρασία παραμένει, ζήτησε τη γνώμη ενός τεχνικού."
+                    : "Your battery temperature increased during stress. This may be due to demanding activity or a hot environment. Let the device cool in a cooler place. If you were in a hot environment, you can repeat the test after the device cools. If elevated temperature persists, ask a technician.");
         }
 
         if ("Critical".equals(stressClass) || voltageDropFlag ||
