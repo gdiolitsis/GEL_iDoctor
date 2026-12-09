@@ -14395,8 +14395,8 @@ startLab14SharedUI(durationSec, gr);
 // or immediate safety verdict.
 private String lab14DisplayStressClass(String internalLabel, boolean gr) {
     if ("Critical".equals(internalLabel)) {
-        return gr ? "Αυξημένη πτώση τάσης — επανέλεγχος"
-                  : "Elevated voltage sag — retest";
+        return gr ? "Αυξημένη πτώση τάσης"
+                  : "Elevated voltage sag";
     }
     return internalLabel == null ? "Unknown" : internalLabel;
 }
@@ -14542,10 +14542,7 @@ if (!sagValid) {
     lab14LastLabel = labelSafe;
     String sagText = String.format(Locale.US, "%.3f V (%s)",
             finalSag, lab14DisplayStressClass(labelSafe, gr));
-    if ("Critical".equals(labelSafe) || "Weak".equals(labelSafe))
-        logLabelWarnValue(gr ? "Πτώση τάσης υπό φορτίο" : "Voltage sag under load", sagText);
-    else
-        logLabelOkValue(gr ? "Πτώση τάσης υπό φορτίο" : "Voltage sag under load", sagText);
+    logLabelValue(gr ? "Πτώση τάσης υπό φορτίο" : "Voltage sag under load", sagText);
 }
 
 // =====================================================
@@ -15018,146 +15015,12 @@ if (normalAgeingPattern) {
 }
 
 // =====================================================
-// 🔴 RECOMMENDATION ENGINE (FINAL — PRIORITIZED)
-// =====================================================
-
-String recommendation;
-
-// 🔴 PRIORITY 1 — LIMITER
-if (lab14_systemLimited[0]) {
-
-    recommendation = gr
-            ? "Η συσκευή περιόρισε το φορτίο (BMS). Συνιστάται επανάληψη υπό διαφορετικές συνθήκες."
-            : "Device limited the load (BMS). Retest under different conditions is recommended.";
-
-// 🔴 PRIORITY 2 — NORMAL AGEING
-} else if (normalAgeingPattern) {
-
-    recommendation = gr
-            ? "Δεν καταγράφηκε έντονη απόκλιση στις μετρήσεις της συγκεκριμένης δοκιμής."
-            : "No significant deviation was recorded during this test.";
-
-// 🔴 PRIORITY 3 — CRITICAL
-} else if ("Critical".equals(labelSafe)) {
-
-    recommendation = gr
-            ? "Αυξημένη πτώση τάσης υπό φορτίο σε αυτή τη δοκιμή. Επαναλάβετε σε συγκρίσιμες συνθήκες· ζητήστε τεχνική εκτίμηση αν το εύρημα επιμένει ή υπάρχουν συμπτώματα. Δεν τεκμηριώνεται ανάγκη αντικατάστασης."
-            : "Increased load-voltage sag in this trial. Repeat under comparable conditions; seek assessment if the finding persists or symptoms occur. Replacement is not established.";
-
-// 🔴 PRIORITY 3 — WEAK
-} else if ("Weak".equals(labelSafe)) {
-
-    recommendation = gr
-            ? "Στη συγκεκριμένη δοκιμή μετρήθηκε αυξημένη πτώση τάσης. Επαναλάβετε σε συγκρίσιμες συνθήκες πριν συναχθεί συμπέρασμα για φθορά. Δεν τεκμηριώνεται ανάγκη αντικατάστασης."
-            : "Voltage sag was elevated in this trial. Repeat under comparable conditions before inferring wear. Replacement is not established.";
-
-// 🔴 PRIORITY 4 — CALIBRATION
-} else if (calibrationDrift != null && calibrationDrift.length > 0 && calibrationDrift[0]) {
-
-    recommendation = gr
-            ? "Πιθανή ασυμφωνία ενδείξεων — επαναλάβετε τη μέτρηση. Δεν απαιτείται πλήρης εκφόρτιση."
-            : "Possible gauge discrepancy — repeat the observation. A full discharge is not required.";
-
-// 🔴 PRIORITY 5 — UNKNOWN
-} else if ("Unknown".equals(labelSafe)) {
-
-    recommendation = gr
-            ? "Ανεπαρκή δεδομένα για αξιόπιστη διάγνωση."
-            : "Insufficient data for reliable diagnosis.";
-
-// 🔴 DEFAULT — NORMAL
-} else {
-
-    recommendation = gr
-            ? "Δεν εντοπίστηκε συγκεκριμένη ανωμαλία στις μετρήσεις της δοκιμής."
-            : "No abnormality was detected in the test readings.";
-}
-
-// ----------------------------------------------------
-// 🔴 OUTPUT LEVEL
-// ----------------------------------------------------
-String recLabel = gr ? "Σύσταση" : "Recommendation";
-
-if (lab14_systemLimited[0] || "Critical".equals(labelSafe)) {
-
-    logLabelWarnValue(recLabel, recommendation);
-
-} else if ("Weak".equals(labelSafe) ||
-           "Unknown".equals(labelSafe) ||
-           (calibrationDrift != null && calibrationDrift.length > 0 && calibrationDrift[0])) {
-
-    logLabelWarnValue(recLabel, recommendation);
-
-} else {
-
-    logLabelOkValue(recLabel, recommendation);
-}
-
-// =====================================================
-// FINAL SUMMARY (SAFE)
-// =====================================================
-
-String summary;
-
-if (lab14_systemLimited[0]) {
-
-    summary = gr
-            ? "Η συσκευή περιόρισε το φορτίο (BMS).\nΔεν είναι δυνατή αξιόπιστη εκτίμηση."
-            : "Device limited the load (BMS).\nReliable estimation is not possible.";
-
-} else if ("Unknown".equals(labelSafe)) {
-
-    summary = gr
-            ? "Ανεπαρκή δεδομένα για διάγνωση."
-            : "Insufficient data for diagnosis.";
-
-} else if (normalAgeingPattern) {
-
-    summary = gr
-            ? "Χωρίς έντονη μεταβολή στην παρούσα δοκιμή — το SoH δεν μετρήθηκε."
-            : "No pronounced change in this trial — SoH was not measured.";
-
-} else {
-
-    summary = "Critical".equals(labelSafe)
-            ? (gr
-                ? "Αυξημένη πτώση τάσης υπό φορτίο — απαιτείται επανέλεγχος σε συγκρίσιμες συνθήκες."
-                : "Elevated load-voltage sag — retest under comparable conditions.")
-            : String.format(
-                    Locale.US,
-                    gr ? "Κατάσταση απόκρισης: %s" : "Response category: %s",
-                    lab14DisplayStressClass(labelSafe, gr)
-              );
-}
-
-// ----------------------------------------------------
-String summaryLabel =
-        gr ? "Σύνοψη" : "Summary";
-
-if (lab14_systemLimited[0] || "Critical".equals(labelSafe)) {
-
-    logLabelWarnValue(summaryLabel, summary);
-
-} else if ("Weak".equals(labelSafe) ||
-           "Unknown".equals(labelSafe) ||
-           (calibrationDrift != null && calibrationDrift.length > 0 && calibrationDrift[0])) {
-
-    logLabelWarnValue(summaryLabel, summary);
-
-} else if ("Excellent".equals(labelSafe) ||
-           "Good".equals(labelSafe) ||
-           "Normal".equals(labelSafe)) {
-
-    logLabelOkValue(summaryLabel, summary);
-
-} else {
-
-    logLabelValue(summaryLabel, summary);
-}
+// The only user-facing interpretation is emitted by lab14LogFinalScore(),
+// which uses Lab14HumanVerdict. Avoid duplicate or contradictory summaries.
 }
 
 // ============================================================
-// LAB 14 — LOG FINAL RESULT (FINAL — SAFE + CONSISTENT)
+// // LAB 14 — LOG FINAL RESULT (FINAL — SAFE + CONSISTENT)
 // ============================================================
 private void lab14LogFinalScore(
         boolean gr,
@@ -15213,11 +15076,7 @@ private void lab14LogFinalScore(
     } else {
         logLabelValue(condLabel, categoryText);
     }
-    if ("Critical".equals(lbl)) {
-        logLabelWarnValue(gr ? "Αυξημένη μεταβολή τάσης" : "Elevated voltage response",
-                gr ? "Επαναλάβετε τη δοκιμή και ζητήστε τεχνική εκτίμηση εάν υπάρχουν συμπτώματα"
-                   : "Repeat the test; seek technician assessment if symptoms persist");
-    }
+    // Measured voltage evidence is presented above; do not repeat speculative advice here.
 
     // ----------------------------------------------------
     // 🔴 COLLAPSE
@@ -16882,7 +16741,7 @@ if (!lab14_systemLimited[0] && hasSag) {
 }
 
 // ----------------------------------------------------
-// HIGH TEMP UNDER LOAD CHECK (FINAL)// HIGH TEMP UNDER LOAD CHECK (FINAL)
+// HIGH TEMP UNDER LOAD CHECK (FINAL)
 // ----------------------------------------------------
 
 float tempNowEngine = getBatteryTempEngineSafe();
@@ -26117,10 +25976,7 @@ private void lab17RunAuto() {
             lab14Records.getBoolean("lab14_collapse_risk", false);
     final boolean lab14GaugeDiscrepancy =
             lab14Records.getBoolean("lab14_gauge_discrepancy_proxy", false);
-    // Conservative independent signal; this is an experimental proxy, not
-    // proof of physical battery swelling.
-    final boolean lab14StressProxyFlag =
-            lab14Records.getBoolean("lab14_stress_proxy_flag", false);
+    // Physical swelling cannot be inferred by Lab 14A.
     final boolean lab14ElectricalWarning =
             lab14Records.getBoolean("lab14_electrical_behaviour_warning", false);
     final boolean lab14StressThermalWarning =
@@ -26559,11 +26415,7 @@ final boolean fresh16 =
             logLabelWarnValue(gr ? "Ένδειξη στάθμης μπαταρίας" : "Battery gauge reading",
                     gr ? "Ασυμφωνία προς επιβεβαίωση" : "Possible discrepancy to verify");
         }
-        if (false && lab14StressProxyFlag) {
-            logLabelWarnValue(gr ? "Πρόσθετος δείκτης Lab 14A" : "Lab 14A proxy indicator",
-                    gr ? "Καταγράφηκε έμμεση ένδειξη προς επαλήθευση — όχι επιβεβαίωση φυσικής βλάβης"
-                       : "An indirect signal was flagged for verification — not proof of physical damage");
-        }
+        
         if (lab14ElectricalWarning) {
             logLabelWarnValue(gr ? "Ηλεκτρική απόκριση Lab 14A" : "Lab 14A electrical response",
                     gr ? "Παρατηρήθηκε πρόσθετη ηλεκτρική ένδειξη προς επανέλεγχο"
