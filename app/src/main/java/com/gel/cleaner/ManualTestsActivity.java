@@ -14500,18 +14500,18 @@ if (!Float.isNaN(voltageStart)) {
 if (DEBUG_MODE) {
 
     logLine();
-    logWarn("DEBUG FINAL SAG");
+    appendLog("DEBUG", "FINAL SAG");
 
-    logWarn("voltageStart=" + voltageStart);
+    appendLog("DEBUG", "voltageStart=" + voltageStart);
 
-    logWarn("voltageUnderLoad=" +
+    appendLog("DEBUG", "voltageUnderLoad=" +
             (voltageUnderLoad != null &&
              voltageUnderLoad.length > 0
                     ? voltageUnderLoad[0]
                     : Float.NaN));
 
-    logWarn("sagAvg=" + sagAvg);
-    logWarn("finalSag=" + finalSag);
+    appendLog("DEBUG", "sagAvg=" + sagAvg);
+    appendLog("DEBUG", "finalSag=" + finalSag);
 
     logLine();
 }
@@ -21393,13 +21393,13 @@ if (lab14_systemLimited[0]) {
 
 if (runs <= 0) {
 
-    logLabelWarnValue(
+    logLabelValue(
             gr ? "Εμπιστοσύνη" : "Confidence",
             gr ? "Δεν υπάρχει ακόμη έγκυρη εκτέλεση"
                : "No valid run yet"
     );
 
-    logWarn(gr
+    logInfo(gr
             ? "Για σύγκριση μπορείς προαιρετικά να επαναλάβεις σε παρόμοιες συνθήκες."
             : "Optional: compare a new run under similar conditions.");
 
@@ -21409,13 +21409,13 @@ if (runs <= 0) {
 
 else if (runs == 1) {
 
-    logLabelWarnValue(
+    logLabelValue(
             gr ? "Εμπιστοσύνη" : "Confidence",
             gr ? "Προκαταρκτική (1 έγκυρη εκτέλεση)"
                : "Preliminary (1 valid run)"
     );
 
-    logWarn(gr
+    logInfo(gr
             ? "Για έλεγχο επαναληψιμότητας μπορείς προαιρετικά να επαναλάβεις τη δοκιμή."
             : "Optional: compare another reading to assess repeatability.");
 
@@ -21425,13 +21425,13 @@ else if (runs == 1) {
 
 else if (runs == 2) {
 
-    logLabelWarnValue(
+    logLabelValue(
             gr ? "Εμπιστοσύνη" : "Confidence",
             gr ? "Μεσαία (2 έγκυρες εκτελέσεις)"
                : "Medium (2 valid runs)"
     );
 
-    logWarn(gr
+    logInfo(gr
             ? "Μπορείς προαιρετικά να επαναλάβεις σε παρόμοιες συνθήκες για σύγκριση."
             : "Optional: retest under comparable conditions for comparison.");
 
