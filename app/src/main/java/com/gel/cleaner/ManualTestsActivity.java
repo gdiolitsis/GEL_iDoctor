@@ -14439,21 +14439,21 @@ if (lab14_systemLimited[0]) {
 
     logLabelWarnValue(
             gr ? "Πτώση τάσης" : "Voltage sag",
-            gr ? "Δεν μετρήθηκε (περιορισμός συστήματος)"
-               : "Not measurable (system limiter)"
+            gr ? "Μη αξιολογήσιμη μέτρηση"
+               : "Unassessable measurement"
     );
 
     logLabelWarnValue(
             gr ? "Αξιοπιστία" : "Reliability",
-            gr ? "Η μέτρηση περιορίστηκε από BMS"
-               : "Measurement limited by BMS"
+            gr ? "Δεν επιτεύχθηκε επαρκής καταπόνηση"
+               : "Insufficient stress load was observed"
     );
 
     logLabelWarnValue(
             gr ? "Αποτέλεσμα" : "Result",
             gr
-                    ? "Η συσκευή περιόρισε το φορτίο — δεν είναι δυνατή αξιόπιστη εκτίμηση."
-                    : "Device limited the load — reliable estimation is not possible."
+                    ? "Το φορτίο της δοκιμής δεν ήταν επαρκές για αξιόπιστη αξιολόγηση."
+                    : "The test load was insufficient for reliable assessment."
     );
 
     lab14LastLabel = "Limited";
@@ -21122,8 +21122,8 @@ private void lab14LogPartialMode(
     if (lab14_systemLimited[0]) {
 
         logWarn(gr
-                ? "Ανιχνεύθηκε περιορισμός ρεύματος από το σύστημα (BMS / thermal / vendor limiter)."
-                : "System current limiting detected (BMS / thermal / vendor limiter).");
+                ? "Η καταπόνηση περιορίστηκε. Πιθανή αιτία είναι οι ρυθμίσεις προστασίας της συσκευής ή του Android."
+                : "Stress load was limited. Device or Android protection settings may be responsible.");
 
     }
 
