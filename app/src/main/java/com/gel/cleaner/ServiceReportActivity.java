@@ -1,8 +1,9 @@
 // GDiolitsis Engine Lab (GEL) — Author & Developer
-// ServiceReportActivity — FINAL STABLE (TXT PDF + HTML PDF + MULTI-PAGE + COLORED)
+// ServiceReportActivity — color PDF export from diagnostic logs
 
 package com.gel.cleaner;
 import android.app.AlertDialog;
+import android.content.ClipData;
 import android.content.ContentValues;
 import android.content.ContentResolver;
 import android.content.Context;
@@ -14,7 +15,10 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Typeface;
+import android.graphics.RectF;
 import android.graphics.pdf.PdfDocument;
+import android.graphics.pdf.PdfRenderer;
+import android.os.ParcelFileDescriptor;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.media.MediaScannerConnection;
@@ -26,11 +30,8 @@ import android.util.DisplayMetrics;
 import android.view.KeyEvent;
 import android.view.Gravity;
 import android.view.View;
-import android.webkit.WebView;
-import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.EditText;
-import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
@@ -38,6 +39,8 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.AppCompatButton;
@@ -55,27 +58,25 @@ public class ServiceReportActivity extends GELAutoActivityHook {
 
     private TextView txtPreview;
     private Bitmap gelLogo;
-
-    private AppCompatButton btnTxt;
-    private AppCompatButton btnHtml;
-    private ProgressBar exportProgress;
-
-    // Keep the WebView alive while the Android print service prepares the PDF.
-    private WebView htmlPrintWebView;
-
-    // LocaleHelper.apply() creates a configuration Context. Android's PrintManager
-    // requires the original Activity-bound base context, not that locale wrapper.
-    private Context originalActivityPrintContext;
+    private final ServiceReportForm reportForm = new ServiceReportForm();
+    private AlertDialog reportFormDialog;
+    private AlertDialog reportPreviewDialog;
 
     @Override
-    protected void attachBaseContext(Context base) {
-        originalActivityPrintContext = base;
-        super.attachBaseContext(base);
+    protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putBundle("serviceReportForm", reportForm.toBundle());
     }
-    private final android.os.Handler htmlPrintHandler =
+
+    private AppCompatButton btnTxt;
+    private ProgressBar exportProgress;
+
+    private final android.os.Handler reportHandler =
             new android.os.Handler(android.os.Looper.getMainLooper());
-    private Runnable htmlPrintTimeout;
-    private boolean htmlPrintRequested;
+    private final ActivityResultLauncher<String[]> savedReportPdfPicker =
+            registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> {
+                if (uri != null) sharePdf(uri);
+            });
     private Runnable reportAuthorisationTimeout;
 
     // STEP 2 — billing/report entitlement bridge.
@@ -137,7 +138,7 @@ public class ServiceReportActivity extends GELAutoActivityHook {
     private void loadCustomerReport() {
         if (remoteSessionId == null) return;
         remoteReport = null;
-        if (btnTxt != null && btnHtml != null) lockExportUI(true);
+        if (btnTxt != null) lockExportUI(true);
         if (txtPreview != null) txtPreview.setText(AppLang.isGreek(this)
                 ? "Λήψη διαγνωστικών αποκλειστικά από τη συσκευή πελάτη..."
                 : "Loading diagnostics only from the customer device...");
@@ -151,7 +152,6 @@ public class ServiceReportActivity extends GELAutoActivityHook {
                         : "Customer report unavailable: " + (error == null ? "" : error));
                 if (exportProgress != null) exportProgress.setVisibility(View.GONE);
                 if (btnTxt != null) btnTxt.setEnabled(false);
-                if (btnHtml != null) btnHtml.setEnabled(false);
                 return;
             }
             remoteReport = data;
@@ -163,6 +163,9 @@ public class ServiceReportActivity extends GELAutoActivityHook {
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (savedInstanceState != null) {
+            reportForm.restore(savedInstanceState.getBundle("serviceReportForm"));
+        }
 
         remoteSessionId = getIntent() != null
                 ? getIntent().getStringExtra(GELRemoteServiceReportLoader.EXTRA_SESSION_ID)
@@ -256,95 +259,33 @@ public class ServiceReportActivity extends GELAutoActivityHook {
         updatePreview();
         root.addView(txtPreview);
 
-        LinearLayout btnRow = new LinearLayout(this);
-        btnRow.setOrientation(LinearLayout.VERTICAL);
+        btnTxt = new GelButton(this);
+        btnTxt.setText((isGelProActive() ? "" : "🔒 ") + (AppLang.isGreek(this)
+                ? "PRO  TXT PDF (Αποθήκευση & Κοινοποίηση)"
+                : "PRO  TXT PDF (Save & Share)"));
+        btnTxt.setAllCaps(false);
+        btnTxt.setTextColor(Color.WHITE);
+        btnTxt.setBackgroundResource(R.drawable.gel_btn_outline);
+        btnTxt.setGravity(Gravity.CENTER);
+        btnTxt.setMinimumHeight(dp(72));
+        btnTxt.setPadding(dp(12), dp(12), dp(12), dp(12));
+        btnTxt.setOnClickListener(v -> beginReportExport());
 
-        LinearLayout line = new LinearLayout(this);
-        line.setOrientation(LinearLayout.HORIZONTAL);
-
-btnTxt = new GelButton(this);
-btnHtml = new GelButton(this);
-
-// 🔴 TEXT (AFTER BOTH BUTTONS CREATED)
-if (AppLang.isGreek(this)) {
-    btnTxt.setText(
-            (isGelProActive() ? "" : "🔒 ")
-                    + "PRO  TXT PDF (Αποθήκευση & Κοινοποίηση)"
-    );
-    btnHtml.setText(
-            (isGelProActive() ? "" : "🔒 ")
-                    + "PRO  HTML PDF (Αποθήκευση)"
-    );
-} else {
-    btnTxt.setText(
-            (isGelProActive() ? "" : "🔒 ")
-                    + "PRO  TXT PDF (Save & Share)"
-    );
-    btnHtml.setText(
-            (isGelProActive() ? "" : "🔒 ")
-                    + "PRO  HTML PDF (Save)"
-    );
-}
-
-// 🔴 TXT BUTTON STYLE
-btnTxt.setAllCaps(false);
-btnTxt.setTextColor(0xFFFFFFFF);
-btnTxt.setBackgroundResource(R.drawable.gel_btn_outline);
-btnTxt.setGravity(Gravity.CENTER);
-btnTxt.setSingleLine(false);
-btnTxt.setIncludeFontPadding(true);
-btnTxt.setMinHeight(dp(72));
-btnTxt.setMinimumHeight(dp(72));
-
-LinearLayout.LayoutParams lpTxt =
-        new LinearLayout.LayoutParams(0,
-                LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-lpTxt.setMargins(0, 0, dp(8), 0);
-btnTxt.setLayoutParams(lpTxt);
-btnTxt.setPadding(dp(12), dp(12), dp(12), dp(12));
-
-// 🔴 HTML BUTTON STYLE
-btnHtml.setAllCaps(false);
-btnHtml.setTextColor(0xFFFFFFFF);
-btnHtml.setBackgroundResource(R.drawable.gel_btn_outline);
-btnHtml.setGravity(Gravity.CENTER);
-btnHtml.setSingleLine(false);
-btnHtml.setIncludeFontPadding(true);
-btnHtml.setMinHeight(dp(72));
-btnHtml.setMinimumHeight(dp(72));
-
-LinearLayout.LayoutParams lpHtml =
-        new LinearLayout.LayoutParams(0,
-                LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-lpHtml.setMargins(dp(8), 0, 0, 0);
-btnHtml.setLayoutParams(lpHtml);
-btnHtml.setPadding(dp(12), dp(12), dp(12), dp(12));
-
-line.addView(btnTxt);
-line.addView(btnHtml);
-
-exportProgress = new ProgressBar(this);
-exportProgress.setIndeterminate(true);
-exportProgress.setVisibility(View.GONE);
-
-LinearLayout.LayoutParams lpProg =
-        new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams exportParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-        );
-lpProg.topMargin = 20;
-lpProg.gravity = Gravity.CENTER;
-exportProgress.setLayoutParams(lpProg);
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        exportParams.gravity = Gravity.CENTER_HORIZONTAL;
+        root.addView(btnTxt, exportParams);
 
-// 🔴 TXT ACTION
-btnTxt.setOnClickListener(v -> beginReportExport(false));
-
-        btnHtml.setOnClickListener(v -> beginReportExport(true));
-
-        btnRow.addView(line);
-        btnRow.addView(exportProgress);
-
-        root.addView(btnRow);
+        exportProgress = new ProgressBar(this);
+        exportProgress.setIndeterminate(true);
+        exportProgress.setVisibility(View.GONE);
+        LinearLayout.LayoutParams progressParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        progressParams.topMargin = dp(12);
+        progressParams.gravity = Gravity.CENTER_HORIZONTAL;
+        root.addView(exportProgress, progressParams);
 
         if (remoteSessionId != null) {
             AppCompatButton reloadCustomer = new GelButton(this);
@@ -352,15 +293,9 @@ btnTxt.setOnClickListener(v -> beginReportExport(false));
                     ? "ΑΝΑΝΕΩΣΗ ΔΙΑΓΝΩΣΤΙΚΩΝ ΠΕΛΑΤΗ"
                     : "REFRESH CUSTOMER DIAGNOSTICS");
             reloadCustomer.setAllCaps(false);
-            reloadCustomer.setOnClickListener(v -> {
-                if (!GELRemoteServiceReportLoader.sessionValid(this, remoteSessionId)) {
-                    Toast.makeText(this, AppLang.isGreek(this)
-                            ? "Η συνεδρία πελάτη έληξε."
-                            : "Customer session expired.", Toast.LENGTH_LONG).show();
-                    return;
-                }
-                loadCustomerReport();
-            });
+            GELServiceUi.styleButton(reloadCustomer, R.drawable.gel_btn_green_gold, Color.BLACK);
+            reloadCustomer.setOnClickListener(v ->
+                    GELServiceSubscriptionGate.requireTechnicianAccess(this, this::loadCustomerReport));
             root.addView(reloadCustomer);
         }
 
@@ -375,7 +310,7 @@ btnTxt.setOnClickListener(v -> beginReportExport(false));
     // ============================================================
     // STEP 2 — REPORT BILLING / ENTITLEMENT GATE
     // ============================================================
-    private boolean pendingHtmlExport = false;
+    private boolean pendingBlankFormExport;
     private boolean pendingProReportExport = false;
 
     private int reportBrandingChoice = 0; // 0 GEL, 1 single report, 2 unlimited
@@ -384,7 +319,12 @@ btnTxt.setOnClickListener(v -> beginReportExport(false));
     private String exportOwner = "";
     private boolean reportServerAuthorised;
 
-    private void beginReportExport(boolean html) {
+    private void beginReportExport() {
+        if (remoteSessionId != null && remoteReport != null
+                && !GELServiceSubscriptionGate.hasTechnicianAccess(this)) {
+            GELServiceSubscriptionGate.requireTechnicianAccess(this, this::beginReportExport);
+            return;
+        }
         if (!remoteReportAllowed()) {
             Toast.makeText(this, AppLang.isGreek(this)
                     ? "Η αναφορά πελάτη δεν φορτώθηκε ή η συνεδρία έληξε."
@@ -392,11 +332,20 @@ btnTxt.setOnClickListener(v -> beginReportExport(false));
                     Toast.LENGTH_LONG).show();
             return;
         }
-        pendingHtmlExport = html;
-        showPersonalisedReportPurchaseDialog();
+        pendingBlankFormExport = false;
+        if (remoteSessionId == null && reportSourceEmpty()) {
+            showEmptyReportOptionsDialog(true);
+            return;
+        }
+        reportFormDialog = reportForm.openEditor(this, AppLang.isGreek(this),
+                this::showPersonalisedReportPurchaseDialog);
     }
 
     private void prepareReportExport(int choice) {
+        if (remoteSessionId != null && !GELServiceSubscriptionGate.hasTechnicianAccess(this)) {
+            GELServiceSubscriptionGate.requireTechnicianAccess(this, () -> prepareReportExport(choice));
+            return;
+        }
         reportBrandingChoice = choice;
         reportServerAuthorised = false;
         if (billingManager == null || !billingManager.isGelProActive()) {
@@ -406,7 +355,8 @@ btnTxt.setOnClickListener(v -> beginReportExport(false));
         useProfessionalBrandingForCurrentExport = choice != 0;
         useSingleReportCreditForCurrentExport = choice == 1;
         if (choice == 0) { continuePreparedExport(); return; }
-        if (GelReportStore.uid().isEmpty()) {
+        String reportOwner = GelReportStore.exportUid(this, choice == 2);
+        if (reportOwner.isEmpty()) {
             Toast.makeText(this, AppLang.isGreek(this)
                     ? "Συνδεθείτε με Google για αγορά και επαναφορά εξατομικευμένων αναφορών."
                     : "Sign in with Google for personalised report purchases and recovery.", Toast.LENGTH_LONG).show();
@@ -414,14 +364,13 @@ btnTxt.setOnClickListener(v -> beginReportExport(false));
         }
         singleReportIdentity = reportIdentity();
         exportAttempt = java.util.UUID.randomUUID().toString();
-        exportOwner = GelReportStore.uid();
+        exportOwner = reportOwner;
         final String identity = singleReportIdentity;
         final String attempt = exportAttempt;
+        final boolean includedBranding = GelReportStore.hasIncludedBranding(this);
         lockExportUI(true);
 
-        // Server verification is separate from WebView loading. It also needs
-        // a bounded wait, otherwise Firebase/network outages leave the spinner
-        // visible indefinitely with both export buttons disabled.
+        // Bound server verification so a network outage cannot leave export disabled.
         cancelReportAuthorisationTimeout();
         final Runnable authTimeout = () -> {
             if (!attempt.equals(exportAttempt) || reportAuthorisationTimeout == null) return;
@@ -434,7 +383,7 @@ btnTxt.setOnClickListener(v -> beginReportExport(false));
                     Toast.LENGTH_LONG).show();
         };
         reportAuthorisationTimeout = authTimeout;
-        htmlPrintHandler.postDelayed(authTimeout, 30000L);
+        reportHandler.postDelayed(authTimeout, 30000L);
 
         try {
             GelReportStore.prepare(this, identity, attempt, choice == 2, (ok,code,message) ->
@@ -449,7 +398,7 @@ btnTxt.setOnClickListener(v -> beginReportExport(false));
                             if (choice == 1 && "RESOURCE_EXHAUSTED".equals(code)) {
                                 pendingSingleReportExport = true;
                                 billingManager.launchSingleReportPurchase(this);
-                            } else if (choice == 2 && "PERMISSION_DENIED".equals(code)) {
+                            } else if (choice == 2 && !includedBranding && "PERMISSION_DENIED".equals(code)) {
                                 billingManager.launchCustomReportsPurchase(this);
                             } else {
                                 Toast.makeText(this, message, Toast.LENGTH_LONG).show();
@@ -469,8 +418,13 @@ btnTxt.setOnClickListener(v -> beginReportExport(false));
     }
 
     private void continuePreparedExport() {
+        if (pendingBlankFormExport) {
+            pendingBlankFormExport = false;
+            exportBlankServiceFormPdf();
+            return;
+        }
         if (!remoteReportAllowed() || reportSourceEmpty()) {
-            if (remoteSessionId == null) showEmptyReportOptionsDialog();
+            if (remoteSessionId == null) showEmptyReportOptionsDialog(false);
             else Toast.makeText(this, AppLang.isGreek(this)
                     ? "Δεν υπάρχουν διαθέσιμα διαγνωστικά από τον πελάτη."
                     : "No customer diagnostics available.", Toast.LENGTH_LONG).show();
@@ -486,7 +440,8 @@ btnTxt.setOnClickListener(v -> beginReportExport(false));
 
     private String reportIdentity() {
         // Bind a credit to the report content and professional profile, not each save attempt.
-        String content = txtPreview == null ? "" : txtPreview.getText().toString();
+        String content = reportSourceText();
+        if (remoteSessionId == null) content = content.replaceAll("\\n{3,}", "\n\n");
         String profile = new java.util.TreeMap<>(getSharedPreferences(PRO_PROFILE_PREFS, MODE_PRIVATE).getAll()).toString();
         try {
             byte[] hash = java.security.MessageDigest.getInstance("SHA-256")
@@ -512,16 +467,7 @@ btnTxt.setOnClickListener(v -> beginReportExport(false));
                         ? billingManager.isGelProActive()
                         : isGelProActive();
 
-        final boolean unlimitedPersonalisation =
-                gelProActive
-                        && billingManager != null
-                        && billingManager.isCustomReportsActive();
-
-        final boolean singleReportCredit =
-                billingManager != null
-                        && billingManager.hasSingleReportCredit();
-
-        // Re-check the paid export entitlement immediately before export.
+        // Re-check PRO access immediately before export.
         if (!gelProActive) {
             finishSingleReport(false);
             useSingleReportCreditForCurrentExport = false;
@@ -531,38 +477,21 @@ btnTxt.setOnClickListener(v -> beginReportExport(false));
         }
 
         if (reportBrandingChoice != 0 && (!reportServerAuthorised
-                || !exportOwner.equals(GelReportStore.uid()) || !singleReportIdentity.equals(reportIdentity()))) {
+                || !exportOwner.equals(GelReportStore.exportUid(this, reportBrandingChoice == 2)) || !singleReportIdentity.equals(reportIdentity()))) {
             finishSingleReport(false);
             prepareReportExport(reportBrandingChoice); return;
         }
         useProfessionalBrandingForCurrentExport = reportBrandingChoice != 0;
         useSingleReportCreditForCurrentExport = reportBrandingChoice == 1;
 
-        String report = validateExport();
-        if (report == null) {
-            useSingleReportCreditForCurrentExport = false;
+        if (validateExport() == null) {
+            finishSingleReport(false);
             useProfessionalBrandingForCurrentExport = false;
             return;
         }
 
-        // The system HTML print flow cannot reliably confirm that a PDF file
-        // was actually saved, so a one-report credit is restricted to TXT PDF.
-        if (pendingHtmlExport && useSingleReportCreditForCurrentExport) {
-            Toast.makeText(this,
-                    AppLang.isGreek(this)
-                            ? "Η μεμονωμένη αναφορά αποθηκεύεται απευθείας ως PDF για επιβεβαίωση της επιτυχίας."
-                            : "The single report is saved directly as PDF so successful creation can be confirmed.",
-                    Toast.LENGTH_LONG).show();
-            pendingHtmlExport = false;
-        }
-
         lockExportUI(true);
-
-        if (pendingHtmlExport) {
-            exportHtmlPdf(report);
-        } else {
-            exportTxtToPdf();
-        }
+        exportTxtToPdf();
     }
 
     private void consumeSingleReportCreditIfNeeded() {
@@ -593,8 +522,8 @@ btnTxt.setOnClickListener(v -> beginReportExport(false));
         msg.setText(!proActive
                 ? (gr ? "Η εξαγωγή απαιτεί ενεργό GEL PRO. Επιλέξτε έναν μήνα με ή χωρίς αυτόματη ανανέωση, με 4,99€. Οι αναφορές με λογότυπο GEL περιλαμβάνονται. Η εξατομίκευση αγοράζεται χωριστά μετά την ενεργοποίηση PRO."
                       : "Export requires active GEL PRO. Choose one month with or without auto-renewal for €4.99. Reports with the GEL logo are included. Personalisation is purchased separately after PRO activation.")
-                : (gr ? "Οι αναφορές με λογότυπο GEL περιλαμβάνονται στο ενεργό PRO. Η εξατομίκευση απαιτεί ενεργό PRO. Η επανεξαγωγή της ίδιας αναφοράς δεν καταναλώνει επιπλέον credit."
-                      : "Reports with the GEL logo are included in active PRO. Personalisation requires active PRO. Re-exporting the same report uses no additional credit."));
+                : (gr ? "Οι αναφορές με λογότυπο GEL περιλαμβάνονται στο ενεργό PRO. Η εξατομίκευση περιλαμβάνεται στο Gift FULL ACCESS και στο Tester PRO. Η επανεξαγωγή της ίδιας αναφοράς δεν καταναλώνει επιπλέον credit."
+                      : "Reports with the GEL logo are included in active PRO. Personalisation is included with Gift FULL ACCESS and Tester PRO. Re-exporting the same report uses no additional credit."));
         msg.setTextColor(0xFF00FF9C);
         msg.setTextSize(14f);
         msg.setPadding(0, dp(14), 0, dp(8));
@@ -647,9 +576,9 @@ btnTxt.setOnClickListener(v -> beginReportExport(false));
     }
 
     // ============================================================
-    // EMPTY REPORT FLOW — offer a printable blank two-page form
+    // EMPTY REPORT FLOW
     // ============================================================
-    private void showEmptyReportOptionsDialog() {
+    private void showEmptyReportOptionsDialog(boolean needsBlankFormSetup) {
 
         final boolean gr = AppLang.isGreek(this);
 
@@ -674,14 +603,9 @@ btnTxt.setOnClickListener(v -> beginReportExport(false));
 
         TextView message = new TextView(this);
         message.setText(gr
-                ? "Δεν έχει εκτελεστεί ακόμη κάποιο εργαστήριο, επομένως δεν υπάρχουν "
-                  + "διαγνωστικά αποτελέσματα για εξαγωγή.\n\n"
-                  + "Θέλεις να δημιουργήσεις μια κενή φόρμα Service Report με την πρώτη "
-                  + "και την τελευταία σελίδα, ώστε να τη συμπληρώσεις χειρόγραφα;"
-                : "No diagnostic lab has been run yet, so there are no diagnostic results "
-                  + "to export.\n\n"
-                  + "Would you like to create a blank Service Report containing the first "
-                  + "and final pages, ready to be completed by hand?");
+                ? "Μπορείτε να δημιουργήσετε μια κενή φόρμα για χειρόγραφη συμπλήρωση "
+                  + "ή να κοινοποιήσετε ένα αποθηκευμένο PDF."
+                : "Create a blank form to fill in by hand, or share a saved PDF.");
         message.setTextColor(0xFF00FF9C);
         message.setTextSize(14f);
         message.setLineSpacing(0f, 1.18f);
@@ -696,6 +620,12 @@ btnTxt.setOnClickListener(v -> beginReportExport(false));
                 0xFF0F8A3B
         );
 
+        Button shareSaved = gelButton(
+                this,
+                gr ? "ΚΟΙΝΟΠΟΙΗΣΗ ΑΠΟΘΗΚΕΥΜΕΝΟΥ PDF" : "SHARE SAVED PDF",
+                0xFF0F8A3B
+        );
+
         Button cancel = gelButton(
                 this,
                 gr ? "ΑΚΥΡΟ" : "CANCEL",
@@ -703,9 +633,12 @@ btnTxt.setOnClickListener(v -> beginReportExport(false));
         );
 
         root.addView(createBlank);
+        root.addView(shareSaved);
         root.addView(cancel);
 
-        builder.setView(root);
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(root);
+        builder.setView(scroll);
         final AlertDialog dialog = builder.create();
 
         cancel.setOnClickListener(v -> { finishSingleReport(false); dialog.dismiss(); });
@@ -713,7 +646,17 @@ btnTxt.setOnClickListener(v -> beginReportExport(false));
 
         createBlank.setOnClickListener(v -> {
             dialog.dismiss();
-            exportBlankServiceFormPdf();
+            if (needsBlankFormSetup) {
+                pendingBlankFormExport = true;
+                showPersonalisedReportPurchaseDialog();
+            } else {
+                exportBlankServiceFormPdf();
+            }
+        });
+        shareSaved.setOnClickListener(v -> {
+            finishSingleReport(false);
+            dialog.dismiss();
+            pickSavedReportPdf();
         });
 
         dialog.show();
@@ -946,6 +889,16 @@ btnTxt.setOnClickListener(v -> beginReportExport(false));
         updatePreview();
         if (billingManager != null) billingManager.refreshPurchases();
         if (proLogoPreview != null) refreshProfessionalLogoPreview();
+    }
+
+    private void pickSavedReportPdf() {
+        try {
+            savedReportPdfPicker.launch(new String[]{"application/pdf"});
+        } catch (android.content.ActivityNotFoundException e) {
+            Toast.makeText(this, AppLang.isGreek(this)
+                    ? "Δεν βρέθηκε εφαρμογή επιλογής αρχείων."
+                    : "No file picker is available.", Toast.LENGTH_LONG).show();
+        }
     }
 
 
@@ -1324,72 +1277,10 @@ btnTxt.setOnClickListener(v -> beginReportExport(false));
         return gelLogo;
     }
 
-    private String getProfessionalLogoDataUri() {
-        Bitmap b = getProfessionalLogoBitmap();
-        if (b == null) return "file:///android_res/drawable/gel_logo.png";
-
-        try {
-            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-            b.compress(Bitmap.CompressFormat.PNG, 95, out);
-            String encoded = android.util.Base64.encodeToString(
-                    out.toByteArray(),
-                    android.util.Base64.NO_WRAP
-            );
-            return "data:image/png;base64," + encoded;
-        } catch (Throwable ignore) {
-            return "file:///android_res/drawable/gel_logo.png";
-        }
-    }
-
     private String professionalCompanyName() {
         String business = proValue(KEY_BUSINESS_NAME);
         return business.isEmpty() ? "GDiolitsis Engine Lab (GEL)" : business;
     }
-
-    private String buildProfessionalHtmlDetails() {
-        StringBuilder sb = new StringBuilder();
-
-        appendHtmlDetail(sb, "Technician / Τεχνικός", proValue(KEY_TECHNICIAN_NAME));
-
-        String address = proValue(KEY_ADDRESS);
-        String city = proValue(KEY_CITY);
-        String postal = proValue(KEY_POSTAL_CODE);
-        String country = proValue(KEY_COUNTRY);
-
-        StringBuilder addressLine = new StringBuilder();
-        if (!address.isEmpty()) addressLine.append(address);
-        if (!city.isEmpty()) {
-            if (addressLine.length() > 0) addressLine.append(", ");
-            addressLine.append(city);
-        }
-        if (!postal.isEmpty()) {
-            if (addressLine.length() > 0) addressLine.append(" ");
-            addressLine.append(postal);
-        }
-        if (!country.isEmpty()) {
-            if (addressLine.length() > 0) addressLine.append(", ");
-            addressLine.append(country);
-        }
-        appendHtmlDetail(sb, "Address / Διεύθυνση", addressLine.toString());
-
-        appendHtmlDetail(sb, "Phone / Τηλέφωνο", proValue(KEY_PHONE));
-        appendHtmlDetail(sb, "Email", proValue(KEY_EMAIL));
-        appendHtmlDetail(sb, "Website", proValue(KEY_WEBSITE));
-        appendHtmlDetail(sb, "VAT / ΑΦΜ", proValue(KEY_VAT));
-        appendHtmlDetail(sb, "Tax Office / ΔΟΥ", proValue(KEY_TAX_OFFICE));
-
-        return sb.toString();
-    }
-
-    private void appendHtmlDetail(StringBuilder sb, String label, String value) {
-        if (value == null || value.trim().isEmpty()) return;
-        sb.append("<div class='company-detail'><b>")
-                .append(escapeHtml(label))
-                .append(":</b> ")
-                .append(escapeHtml(value.trim()))
-                .append("</div>");
-    }
-
 
     private int drawWrappedLine(
             Canvas canvas,
@@ -1539,48 +1430,15 @@ btnTxt.setOnClickListener(v -> beginReportExport(false));
         title.setPadding(0, 0, 0, dp(12));
         card.addView(title);
 
-        TextView firstLabel = previewText(
-                gr ? "Πρώτη σελίδα" : "First page",
-                12f,
-                Color.WHITE,
-                true
+        ImageView reportPreview = new ImageView(this);
+        reportPreview.setImageResource(R.drawable.gel_report_preview);
+        reportPreview.setAdjustViewBounds(true);
+        reportPreview.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        reportPreview.setContentDescription(
+                gr ? "Δείγμα επαγγελματικής αναφοράς GEL Service Report"
+                   : "Sample professional GEL Service Report"
         );
-        firstLabel.setGravity(Gravity.CENTER);
-        firstLabel.setPadding(0, 0, 0, dp(6));
-        card.addView(firstLabel);
-
-        ImageView firstPage = new ImageView(this);
-        firstPage.setImageResource(R.drawable.gel_report_preview_first);
-        firstPage.setAdjustViewBounds(true);
-        firstPage.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        firstPage.setContentDescription(
-                gr ? "Προεπισκόπηση πρώτης σελίδας GEL Service Report"
-                   : "GEL Service Report first page preview"
-        );
-        card.addView(firstPage, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-        ));
-
-        TextView finalLabel = previewText(
-                gr ? "Τελική σελίδα" : "Final page",
-                12f,
-                Color.WHITE,
-                true
-        );
-        finalLabel.setGravity(Gravity.CENTER);
-        finalLabel.setPadding(0, dp(14), 0, dp(6));
-        card.addView(finalLabel);
-
-        ImageView finalPage = new ImageView(this);
-        finalPage.setImageResource(R.drawable.gel_report_preview_final);
-        finalPage.setAdjustViewBounds(true);
-        finalPage.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        finalPage.setContentDescription(
-                gr ? "Προεπισκόπηση τελικής σελίδας GEL Service Report"
-                   : "GEL Service Report final page preview"
-        );
-        card.addView(finalPage, new LinearLayout.LayoutParams(
+        card.addView(reportPreview, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
         ));
@@ -1939,11 +1797,6 @@ btnTxt.setOnClickListener(v -> beginReportExport(false));
             btnTxt.setAlpha(lock ? 0.5f : 1f);
         }
 
-        if (btnHtml != null) {
-            btnHtml.setEnabled(!lock);
-            btnHtml.setAlpha(lock ? 0.5f : 1f);
-        }
-
         if (exportProgress != null) {
             exportProgress.setVisibility(lock ? View.VISIBLE : View.GONE);
         }
@@ -1955,8 +1808,9 @@ btnTxt.setOnClickListener(v -> beginReportExport(false));
     private void exportTxtToPdf() {
 
         if (!remoteReportAllowed() || reportSourceEmpty()) {
+            finishSingleReport(false);
             runOnUiThread(() -> {
-                if (remoteSessionId == null) showEmptyReportOptionsDialog();
+                if (remoteSessionId == null) showEmptyReportOptionsDialog(false);
                 else Toast.makeText(this, AppLang.isGreek(this)
                         ? "Δεν υπάρχουν διαθέσιμα διαγνωστικά πελάτη."
                         : "No customer diagnostic data available.",
@@ -1967,9 +1821,10 @@ btnTxt.setOnClickListener(v -> beginReportExport(false));
         }
 
         try {
+            String identity = reportIdentity();
             String text = reportSourceText();
             String[] lines = text.split("\\n+");
-            // Same source-grounded value colors as the HTML export.
+            boolean[] visibleLines = GELServiceReportLinePolicy.visibleMask(lines);
             java.util.List<GELServiceLog.PdfRow> pdfRows = reportSourceRows();
             int rowIndex = 0;
 
@@ -2007,8 +1862,27 @@ btnTxt.setOnClickListener(v -> beginReportExport(false));
                     true
             );
 
-            for (String line : lines) {
-                String cleanLine = (line == null) ? "" : line.trim();
+            ReportNotes intakeNotes = new ReportNotes(pdf, page, pageNum, y, textPaint);
+            intakeNotes.draw("Notes / Παρατηρήσεις:", reportForm.text(ServiceReportForm.Field.INTAKE_NOTES), 3);
+            page = intakeNotes.page;
+            pageNum = intakeNotes.number;
+            canvas = page.getCanvas();
+            y = intakeNotes.y;
+
+            for (int reportLineIndex = 0; reportLineIndex < lines.length; reportLineIndex++) {
+                String cleanLine = lines[reportLineIndex] == null
+                        ? "" : lines[reportLineIndex].trim();
+
+                // Skip presentation-only dividers, but consume their original
+                // PDF row so the subsequent evidence colors stay aligned.
+                if (!visibleLines[reportLineIndex]) {
+                    if (!cleanLine.isEmpty()) {
+                        while (rowIndex < pdfRows.size()
+                                && pdfRows.get(rowIndex).text.trim().isEmpty()) rowIndex++;
+                        if (rowIndex < pdfRows.size()) rowIndex++;
+                    }
+                    continue;
+                }
 
                 if (cleanLine.isEmpty()) {
                     y += lineHeight / 2;
@@ -2098,49 +1972,15 @@ btnTxt.setOnClickListener(v -> beginReportExport(false));
                 }
             }
 
-            if (y > PAGE_HEIGHT - 180) {
-                drawPageFooter(canvas, pageNum);
-                pdf.finishPage(page);
-
-                page = startPage(pdf, ++pageNum);
-                canvas = page.getCanvas();
-                canvas.drawColor(Color.WHITE);
-
-                y = drawReportHeader(
-                        canvas,
-                        marginX,
-                        40,
-                        titlePaint,
-                        subtitlePaint,
-                        textPaint,
-                        false
-                );
-            }
-
-            Paint sectionTitle2 = new Paint(textPaint);
-            sectionTitle2.setFakeBoldText(true);
-
-            y += 30;
-
-            canvas.drawText("Repair Summary / Τι επισκευάστηκε", marginX, y, sectionTitle2);
-            y += 20;
-
-            for (int i = 0; i < 4; i++) {
-                canvas.drawLine(marginX, y, marginX + 450, y, textPaint);
-                y += 22;
-            }
-
-            y += 10;
-
-            canvas.drawText("Additional Notes / Επιπλέον παρατηρήσεις", marginX, y, sectionTitle2);
-            y += 20;
-
-            for (int i = 0; i < 3; i++) {
-                canvas.drawLine(marginX, y, marginX + 450, y, textPaint);
-                y += 22;
-            }
-
-            y += 10;
+            ReportNotes serviceNotes = new ReportNotes(pdf, page, pageNum, y + 22, textPaint);
+            serviceNotes.draw("Repair Summary / Τι επισκευάστηκε",
+                    reportForm.text(ServiceReportForm.Field.REPAIR), 4);
+            serviceNotes.draw("Additional Notes / Επιπλέον παρατηρήσεις",
+                    reportForm.text(ServiceReportForm.Field.NOTES), 3);
+            page = serviceNotes.page;
+            pageNum = serviceNotes.number;
+            canvas = page.getCanvas();
+            y = serviceNotes.y;
 
             if (y > PAGE_HEIGHT - 160) {
                 drawPageFooter(canvas, pageNum);
@@ -2163,245 +2003,298 @@ btnTxt.setOnClickListener(v -> beginReportExport(false));
 
             y += 40;
 
-            int rightX = marginX + 300;
+            int rightX = PAGE_WIDTH / 2 + 12;
 
             canvas.drawText("Technician Name / Όνομα τεχνικού:", marginX, y, textPaint);
-            canvas.drawLine(marginX, y + 15, marginX + 250, y + 15, textPaint);
+            drawReportEntry(canvas, reportForm.text(ServiceReportForm.Field.TECHNICIAN),
+                    marginX, y + 16, rightX - 22, textPaint);
 
             y += 30;
 
             canvas.drawText("Signature / Υπογραφή:", marginX, y, textPaint);
-            canvas.drawLine(marginX, y + 15, marginX + 250, y + 15, textPaint);
+            drawReportSignature(canvas, reportForm.technicianSignature,
+                    marginX, y, rightX - 22, textPaint);
 
             int yRight = y - 30;
 
             canvas.drawText("Customer Name / Όνομα πελάτη:", rightX, yRight, textPaint);
-            canvas.drawLine(rightX, yRight + 15, rightX + 250, yRight + 15, textPaint);
+            drawReportEntry(canvas, reportForm.text(ServiceReportForm.Field.CUSTOMER),
+                    rightX, yRight + 16, PAGE_WIDTH - PAGE_MARGIN, textPaint);
 
             yRight += 30;
 
             canvas.drawText("Signature / Υπογραφή:", rightX, yRight, textPaint);
-            canvas.drawLine(rightX, yRight + 15, rightX + 250, yRight + 15, textPaint);
+            drawReportSignature(canvas, reportForm.customerSignature,
+                    rightX, yRight, PAGE_WIDTH - PAGE_MARGIN, textPaint);
 
             y += 50;
 
             canvas.drawText("Date / Ημερομηνία:", marginX, y, textPaint);
-            canvas.drawLine(marginX + 140, y + 15, marginX + 280, y + 15, textPaint);
+            drawReportEntry(canvas, reportForm.text(ServiceReportForm.Field.DATE),
+                    marginX + 140, y, PAGE_WIDTH - PAGE_MARGIN, textPaint);
 
             drawPageFooter(canvas, pageNum);
             pdf.finishPage(page);
 
-ByteArrayOutputStream bos = new ByteArrayOutputStream();
-pdf.writeTo(bos);
-pdf.close();
-
-String pdfName = remoteSessionId == null
-        ? "GEL_Service_Report.pdf"
-        : "GEL_Customer_Service_Report_" + remoteSessionId.replaceAll("[^A-Za-z0-9_-]", "") + ".pdf";
-Uri uri = savePdfToDownloads(pdfName, bos.toByteArray());
-consumeSingleReportCreditIfNeeded();
-presentPdf(uri);
-
-            runOnUiThread(() -> {
-
-    boolean gr = AppLang.isGreek(this);
-
-    String successMsg = gr
-            ? "Το PDF αποθηκεύτηκε στα Downloads."
-            : "PDF saved to Downloads.";
-
-    onExportSuccess(successMsg);
-});
-
-// Never erase unrelated technician logs after exporting customer data.
-if (remoteSessionId == null) GELServiceLog.clear();
-
-} catch (Exception e) {
-
-    finishSingleReport(false);
-    runOnUiThread(() -> {
-
-        boolean gr = AppLang.isGreek(this);
-
-        String errorMsg = gr
-                ? "Σφάλμα κατά την εξαγωγή PDF: " + e.getMessage()
-                : "PDF ERROR: " + e.getMessage();
-
-        Toast.makeText(
-                this,
-                errorMsg,
-                Toast.LENGTH_LONG
-        ).show();
-
-        lockExportUI(false);
-    });
-
-    e.printStackTrace();
-}
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            try {
+                pdf.writeTo(bos);
+            } finally {
+                pdf.close();
+            }
+            showReportPdfPreview(bos.toByteArray(), identity);
+        } catch (Exception e) {
+            reportExportFailed(e);
+        }
     }
 
-    // ==========================================================
-    // HTML PDF ENGINE — MULTI PAGE + COLORED
-    // ==========================================================
-private void exportHtmlPdf(String report) {
-    if (!remoteReportAllowed()) {
-        Toast.makeText(this, AppLang.isGreek(this)
-                ? "Η συνεδρία πελάτη έληξε." : "Customer session expired.",
-                Toast.LENGTH_LONG).show();
-        lockExportUI(false);
-        return;
-    }
-    // The platform PrintManager opens an Android print/save UI. We cannot
-    // claim a file was saved until the user confirms "Save as PDF" there.
-    final boolean gr = AppLang.isGreek(this);
-    try {
-        cleanupHtmlPrintWebView();
-        htmlPrintRequested = false;
+    private int drawIntakeChecklist(Canvas canvas, int x, int y, Paint text, ServiceReportForm form) {
+        Paint heading = new Paint(text);
+        heading.setFakeBoldText(true);
+        canvas.drawText("Device intake condition / Κατάσταση παραλαβής συσκευής", x, y, heading);
+        y += 18;
 
-        // A detached, unreferenced WebView may never complete loading on
-        // some devices. Keep a dedicated, INVISIBLE view in the view tree.
-        final FrameLayout contentRoot = findViewById(android.R.id.content);
-        if (contentRoot == null) {
-            throw new IllegalStateException("Print container unavailable");
+        Paint boxes = new Paint(text);
+        boxes.setStyle(Paint.Style.STROKE);
+        boxes.setStrokeWidth(1.5f);
+        for (int item = 0; item < ServiceReportForm.intakeCount(); item++) {
+            int status = form == null ? ServiceReportForm.UNCHECKED : form.intakeStatus(item);
+            drawIntakeBox(canvas, x, y, status == ServiceReportForm.OK, boxes);
+            canvas.drawText(" OK", x + 14, y, text);
+            drawIntakeBox(canvas, x + 80, y, status == ServiceReportForm.DAMAGED, boxes);
+            canvas.drawText(" DAMAGED", x + 94, y, text);
+            drawFittedEntry(canvas, "— " + ServiceReportForm.intakePdfLabel(item),
+                    x + 170, y, PAGE_WIDTH - PAGE_MARGIN, text);
+            y += 16;
+        }
+        return y + 24;
+    }
+
+    private static void drawIntakeBox(Canvas canvas, int x, int y, boolean checked, Paint paint) {
+        canvas.drawRect(x, y - 9, x + 10, y + 1, paint);
+        if (checked) {
+            canvas.drawLine(x + 2, y - 4, x + 4, y - 1, paint);
+            canvas.drawLine(x + 4, y - 1, x + 8, y - 7, paint);
+        }
+    }
+
+    private static void drawFittedEntry(Canvas canvas, String value, int x, int y, int end, Paint text) {
+        Paint fit = new Paint(text);
+        float width = fit.measureText(value);
+        if (width > end - x) fit.setTextScaleX((end - x) / width);
+        canvas.drawText(value, x, y, fit);
+    }
+
+    private static void drawReportEntry(Canvas canvas, String value, int x, int y, int end, Paint text) {
+        if (!value.isEmpty()) drawFittedEntry(canvas, value, x + 2, y, end - 2, text);
+        canvas.drawLine(x, y + 4, end, y + 4, text);
+    }
+
+    private static void drawReportSignature(Canvas canvas, Bitmap signature, int x, int y, int end, Paint text) {
+        if (signature != null) {
+            canvas.drawBitmap(signature, null, new RectF(x, y + 3, x + 136, y + 37),
+                    new Paint(Paint.FILTER_BITMAP_FLAG));
+        }
+        canvas.drawLine(x, y + 38, end, y + 38, text);
+    }
+
+    /** Paginates optional text without losing long notes or their line breaks. */
+    private final class ReportNotes {
+        private final PdfDocument pdf;
+        private final Paint text;
+        private final Paint heading;
+        private PdfDocument.Page page;
+        private int number;
+        private int y;
+
+        ReportNotes(PdfDocument pdf, PdfDocument.Page page, int number, int y, Paint text) {
+            this.pdf = pdf;
+            this.page = page;
+            this.number = number;
+            this.y = y;
+            this.text = text;
+            heading = new Paint(text);
+            heading.setFakeBoldText(true);
         }
 
-        final WebView webView = new WebView(this);
-        htmlPrintWebView = webView;
-        webView.getSettings().setJavaScriptEnabled(false);
-        webView.setVisibility(View.INVISIBLE);
-        webView.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
-
-        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
-                Math.max(1, getResources().getDisplayMetrics().widthPixels),
-                Math.max(1, getResources().getDisplayMetrics().heightPixels));
-        contentRoot.addView(webView, params);
-
-        // A stalled or failed WebView must never leave both export buttons locked.
-        htmlPrintTimeout = () -> {
-            if (htmlPrintWebView != webView || htmlPrintRequested) return;
-            failHtmlPrint(gr
-                    ? "Η προετοιμασία HTML PDF δεν ολοκληρώθηκε. Δοκιμάστε ξανά."
-                    : "HTML PDF preparation timed out. Please retry.");
-        };
-        htmlPrintHandler.postDelayed(htmlPrintTimeout, 20000L);
-
-        webView.setWebViewClient(new WebViewClient() {
-            @Override
-            public void onPageFinished(WebView view, String url) {
-                if (view != htmlPrintWebView || htmlPrintRequested || isFinishing() || isDestroyed()) {
-                    return;
+        void draw(String title, String value, int blankLines) {
+            ensureRoom(22);
+            page.getCanvas().drawText(title, PAGE_MARGIN, y, heading);
+            y += 20;
+            if (value.isEmpty()) {
+                for (int line = 0; line < blankLines; line++) {
+                    ensureRoom(0);
+                    page.getCanvas().drawLine(PAGE_MARGIN, y, PAGE_MARGIN + 450, y, text);
+                    y += 20;
                 }
-                htmlPrintRequested = true; // exactly one print job per tap
-                cancelHtmlPrintTimeout();
-                try {
-                    // Use the Activity-bound base Context saved before locale wrapping.
-                    // A PrintManager obtained from createConfigurationContext() throws
-                    // "Can print only from an activity" even inside an Activity.
-                    final Context printContext = originalActivityPrintContext;
-                    if (printContext == null) {
-                        throw new IllegalStateException("Original activity print context unavailable");
+            } else {
+                for (String line : value.split("\\R", -1)) {
+                    java.util.List<GELPdfMeasuredLineWrap.Fragment> fragments =
+                            GELPdfMeasuredLineWrap.split(line, PAGE_WIDTH - 2f * PAGE_MARGIN, text::measureText);
+                    if (fragments.isEmpty()) y += 18;
+                    for (GELPdfMeasuredLineWrap.Fragment fragment : fragments) {
+                        ensureRoom(0);
+                        page.getCanvas().drawText(fragment.text, PAGE_MARGIN, y, text);
+                        y += 18;
                     }
-                    android.print.PrintManager pm =
-                            (android.print.PrintManager) printContext.getSystemService(Context.PRINT_SERVICE);
-                    if (pm == null) throw new IllegalStateException("Print service unavailable");
-
-                    android.print.PrintDocumentAdapter adapter =
-                            view.createPrintDocumentAdapter("GEL_Service_Report");
-                    android.print.PrintAttributes attrs =
-                            new android.print.PrintAttributes.Builder()
-                                    .setMediaSize(android.print.PrintAttributes.MediaSize.ISO_A4)
-                                    .setResolution(new android.print.PrintAttributes.Resolution(
-                                            "pdf", "pdf", 300, 300))
-                                    .setMinMargins(android.print.PrintAttributes.Margins.NO_MARGINS)
-                                    .build();
-
-                    android.print.PrintJob job =
-                            pm.print("GEL_Service_Report", adapter, attrs);
-                    if (job == null) throw new IllegalStateException("Print job not created");
-
-                    // This confirms only that the system print UI was requested.
-                    // Saving/cancelling is controlled by the user in Android.
-                    lockExportUI(false);
-                    Toast.makeText(ServiceReportActivity.this,
-                            gr ? "Επιλέξτε «Αποθήκευση ως PDF» στο παράθυρο εκτύπωσης."
-                               : "Choose 'Save as PDF' in the print dialog.",
-                            Toast.LENGTH_LONG).show();
-                } catch (Exception e) {
-                    failHtmlPrint((gr ? "Δεν άνοιξε η εκτύπωση HTML PDF: "
-                                      : "Could not open HTML PDF printing: ")
-                            + (e.getMessage() == null ? e.getClass().getSimpleName()
-                                                      : e.getMessage()));
                 }
             }
+            y += 10;
+        }
 
-            @Override
-            public void onReceivedError(WebView view,
-                                        android.webkit.WebResourceRequest request,
-                                        android.webkit.WebResourceError error) {
-                if (request != null && request.isForMainFrame()
-                        && view == htmlPrintWebView && !htmlPrintRequested) {
-                    failHtmlPrint(gr ? "Αποτυχία φόρτωσης HTML για PDF."
-                                     : "Failed to load HTML for PDF.");
+        private void ensureRoom(int extra) {
+            if (y + extra <= PAGE_HEIGHT - 60) return;
+            drawPageFooter(page.getCanvas(), number);
+            pdf.finishPage(page);
+            page = startPage(pdf, ++number);
+            page.getCanvas().drawColor(Color.WHITE);
+            y = 40;
+        }
+    }
+
+    private void showReportPdfPreview(byte[] data, String identity) throws Exception {
+        boolean gr = AppLang.isGreek(this);
+        File file = File.createTempFile("service-report-preview-", ".pdf", getCacheDir());
+        PdfRenderer renderer;
+        try {
+            try (FileOutputStream stream = new FileOutputStream(file)) {
+                stream.write(data);
+            }
+            ParcelFileDescriptor fd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY);
+            try {
+                renderer = new PdfRenderer(fd);
+            } catch (Exception e) {
+                fd.close();
+                throw e;
+            }
+        } finally {
+            // The renderer owns the open descriptor and can read the unlinked file.
+            file.delete();
+        }
+
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout navigation = new LinearLayout(this);
+        navigation.setGravity(Gravity.CENTER);
+        Button previous = new Button(this);
+        previous.setText(gr ? "Προηγ." : "Previous");
+        TextView pageNumber = new TextView(this);
+        pageNumber.setGravity(Gravity.CENTER);
+        Button next = new Button(this);
+        next.setText(gr ? "Επόμ." : "Next");
+        navigation.addView(previous);
+        navigation.addView(pageNumber);
+        navigation.addView(next);
+        content.addView(navigation);
+        ScrollView scroll = new ScrollView(this);
+        ImageView image = new ImageView(this);
+        image.setAdjustViewBounds(true);
+        image.setContentDescription(gr ? "Σελίδα αναφοράς PDF" : "PDF report page");
+        scroll.addView(image, new ScrollView.LayoutParams(-1, -2));
+        content.addView(scroll, new LinearLayout.LayoutParams(-1,
+                Math.min(dp(540), getResources().getDisplayMetrics().heightPixels / 2)));
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(gr ? "Προεπισκόπηση PDF" : "PDF preview")
+                .setView(content)
+                .setNegativeButton(gr ? "Επεξεργασία" : "Edit", null)
+                .setPositiveButton(gr ? "Αποθήκευση" : "Save", null)
+                .create();
+        reportPreviewDialog = dialog;
+        int[] index = {0};
+        boolean[] saved = {false};
+        Runnable render = () -> {
+            try {
+                PdfRenderer.Page page = renderer.openPage(index[0]);
+                try {
+                    int width = 900;
+                    int height = Math.round(width * (float) page.getHeight() / page.getWidth());
+                    Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+                    bitmap.eraseColor(Color.WHITE);
+                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+                    image.setImageBitmap(bitmap);
+                    scroll.scrollTo(0, 0);
+                    pageNumber.setText(String.format(java.util.Locale.getDefault(), "%d / %d",
+                            index[0] + 1, renderer.getPageCount()));
+                    previous.setEnabled(index[0] > 0);
+                    next.setEnabled(index[0] + 1 < renderer.getPageCount());
+                } finally {
+                    page.close();
                 }
+            } catch (RuntimeException e) {
+                dialog.dismiss();
+                reportExportFailed(e);
+            }
+        };
+        previous.setOnClickListener(v -> { index[0]--; render.run(); });
+        next.setOnClickListener(v -> { index[0]++; render.run(); });
+        dialog.setOnDismissListener(ignored -> {
+            reportPreviewDialog = null;
+            renderer.close();
+            file.delete();
+            if (!saved[0]) {
+                finishSingleReport(false);
+                lockExportUI(false);
             }
         });
-
-        webView.loadDataWithBaseURL(null, buildHtmlReport(report),
-                "text/html", "UTF-8", null);
-
-    } catch (Exception e) {
-        failHtmlPrint((gr ? "Σφάλμα HTML PDF: " : "HTML PDF error: ")
-                + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(v -> {
+            dialog.dismiss();
+            beginReportExport();
+        });
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            if (!reportStillSaveable(identity)) {
+                dialog.dismiss();
+                Toast.makeText(this, gr ? "Τα στοιχεία ή η πρόσβαση άλλαξαν. Ανοίξτε ξανά την προεπισκόπηση."
+                        : "Report data or access changed. Open the preview again.", Toast.LENGTH_LONG).show();
+                return;
+            }
+            Uri uri;
+            try {
+                String pdfName = remoteSessionId == null ? "GEL_Service_Report.pdf"
+                        : "GEL_Customer_Service_Report_" + remoteSessionId.replaceAll("[^A-Za-z0-9_-]", "") + ".pdf";
+                uri = savePdfToDownloads(pdfName, data);
+            } catch (Exception e) {
+                dialog.dismiss();
+                reportExportFailed(e);
+                return;
+            }
+            saved[0] = true;
+            consumeSingleReportCreditIfNeeded();
+            dialog.dismiss();
+            presentPdf(uri);
+            onExportSuccess(gr ? "Το PDF αποθηκεύτηκε στα Downloads." : "PDF saved to Downloads.");
+            if (remoteSessionId == null) GELServiceLog.clear();
+        });
+        render.run();
     }
-}
+
+    private boolean reportStillSaveable(String identity) {
+        return remoteReportAllowed() && !reportSourceEmpty() && reportIdentity().equals(identity)
+                && billingManager != null && billingManager.isGelProActive()
+                && (remoteSessionId == null || GELServiceSubscriptionGate.hasTechnicianAccess(this))
+                && (reportBrandingChoice == 0 || (reportServerAuthorised
+                    && exportOwner.equals(GelReportStore.exportUid(this, reportBrandingChoice == 2))));
+    }
+
+    private void reportExportFailed(Exception e) {
+        finishSingleReport(false);
+        lockExportUI(false);
+        Toast.makeText(this, AppLang.isGreek(this)
+                ? "Η εξαγωγή PDF απέτυχε. Δοκιμάστε ξανά."
+                : "PDF export failed. Please retry.", Toast.LENGTH_LONG).show();
+        android.util.Log.e("ServiceReport", "PDF export failed", e);
+    }
 
 private void cancelReportAuthorisationTimeout() {
     if (reportAuthorisationTimeout != null) {
-        htmlPrintHandler.removeCallbacks(reportAuthorisationTimeout);
+        reportHandler.removeCallbacks(reportAuthorisationTimeout);
         reportAuthorisationTimeout = null;
     }
 }
 
-private void cancelHtmlPrintTimeout() {
-    if (htmlPrintTimeout != null) {
-        htmlPrintHandler.removeCallbacks(htmlPrintTimeout);
-        htmlPrintTimeout = null;
-    }
-}
-
-private void cleanupHtmlPrintWebView() {
-    cancelHtmlPrintTimeout();
-    if (htmlPrintWebView == null) return;
-    WebView webView = htmlPrintWebView;
-    htmlPrintWebView = null;
-    try {
-        webView.stopLoading();
-        webView.setWebViewClient(new WebViewClient());
-        android.view.ViewParent parent = webView.getParent();
-        if (parent instanceof android.view.ViewGroup) {
-            ((android.view.ViewGroup) parent).removeView(webView);
-        }
-        webView.destroy();
-    } catch (Exception ignored) {}
-}
-
-private void failHtmlPrint(String message) {
-    cancelHtmlPrintTimeout();
-    cleanupHtmlPrintWebView();
-    htmlPrintRequested = false;
-    lockExportUI(false);
-    if (!isFinishing() && !isDestroyed()) {
-        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
-    }
-}
-
 /**
- * Map only known screen value colors to a high-contrast print palette.
- * Unknown/neutral values always stay neutral on white paper.
- */
-/**
- * Identical meaning and white-paper contrast to HTML PDF palette.
- * Only screen-provided colors qualify; metrics never self-classify as healthy.
+ * Map recorded diagnostic colors to a high-contrast palette on white paper.
  */
 private static Integer pdfValuePrintColor(String screenColor) {
     if ("#39FF14".equalsIgnoreCase(screenColor)) return 0xFF0B7729;
@@ -2410,260 +2303,6 @@ private static Integer pdfValuePrintColor(String screenColor) {
     if ("#FF5555".equalsIgnoreCase(screenColor)) return 0xFFAA1630;
     if ("#87CEFA".equalsIgnoreCase(screenColor)) return 0xFF176293;
     return null;
-}
-
-private static String pdfValueCssClass(String screenColor) {
-    if ("#39FF14".equalsIgnoreCase(screenColor)) return "value-ok";
-    if ("#FFD700".equalsIgnoreCase(screenColor)
-            || "#FFD966".equalsIgnoreCase(screenColor)) return "value-warn";
-    if ("#FF5555".equalsIgnoreCase(screenColor)) return "value-err";
-    if ("#87CEFA".equalsIgnoreCase(screenColor)) return "value-info";
-    if ("#E6E6E6".equalsIgnoreCase(screenColor)
-            || "#FFFFFF".equalsIgnoreCase(screenColor)) return "value";
-    return null;
-}
-
-private String buildHtmlReport(String report) {
-
-    String[] lines = report.split("\\n");
-    StringBuilder body = new StringBuilder();
-
-    // Preserve the exact per-value coloring captured when each Lab emitted
-    // its log. No color is inferred from numeric thresholds or label text.
-    // Preview only normalizes repeated blank lines, so skip metadata blanks.
-    java.util.List<GELServiceLog.PdfRow> pdfRows = reportSourceRows();
-    int pdfRowIndex = 0;
-
-    // =========================================================
-    // HEADER (PRODUCTION GEL STYLE)
-    // =========================================================
-    body.append("<div class='header'>");
-
-    // LEFT
-    body.append("<div class='header-left'>");
-
-    if (useProfessionalBrandingForCurrentExport) {
-        body.append("<img class='logo' src='")
-                .append(getProfessionalLogoDataUri())
-                .append("'/>");
-
-        body.append("<div class='header-text'>");
-        body.append("<div class='title'>")
-                .append(escapeHtml(professionalCompanyName()))
-                .append("</div>");
-        body.append("<div class='subtitle'>GEL Service Report / Αναφορά Service</div>");
-        body.append(buildProfessionalHtmlDetails());
-        body.append("</div>");
-
-    } else {
-        body.append("<img class='logo' src='file:///android_res/drawable/gel_logo.png'/>");
-        body.append("<div class='header-text'>");
-        body.append("<div class='title'>GDiolitsis Engine Lab (GEL)</div>");
-        body.append("<div class='subtitle'>GEL Service Report / Αναφορά Service</div>");
-        body.append("</div>");
-    }
-
-    body.append("</div>");
-
-    // RIGHT
-    body.append("<div class='header-meta'>");
-
-    body.append("Date / Ημερομηνία:<br>");
-    body.append(escapeHtml(java.text.DateFormat.getDateTimeInstance().format(new java.util.Date())));
-    body.append("<br><br>");
-
-    body.append(remoteSessionId == null
-            ? "Host / Συσκευή GEL:<br>"
-            : "Technician host / Συσκευή τεχνικού:<br>");
-    body.append(escapeHtml(android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL));
-    body.append("<br><br>");
-
-    body.append(remoteSessionId == null
-            ? "Host Android / Android GEL:<br>"
-            : "Technician Android / Android τεχνικού:<br>");
-    body.append(escapeHtml(android.os.Build.VERSION.RELEASE + " (API " + android.os.Build.VERSION.SDK_INT + ")"));
-
-    body.append("</div>");
-    body.append("</div>");
-
-    // =========================================================
-    // BODY LOGS
-    // =========================================================
-    for (String raw : lines) {
-
-        String line = raw == null ? "" : raw.trim();
-
-        if (line.isEmpty()) {
-            body.append("<div class='space'></div>");
-            continue;
-        }
-
-        // Advance the parallel metadata stream only for nonblank exported
-        // lines. If a report line differs from its source, default to neutral.
-        while (pdfRowIndex < pdfRows.size()
-                && pdfRows.get(pdfRowIndex).text.trim().isEmpty()) {
-            pdfRowIndex++;
-        }
-        GELServiceLog.PdfRow pdfRow = pdfRowIndex < pdfRows.size()
-                ? pdfRows.get(pdfRowIndex++) : null;
-        String valueCss = pdfRow != null && line.equals(pdfRow.text.trim())
-                ? pdfValueCssClass(pdfRow.valueColor) : null;
-
-        String escaped = GELReportSourceLinks.escapeAndLinkify(line);
-
-        if (valueCss != null && pdfRow != null
-                && pdfRow.valueStart >= 0 && pdfRow.valueStart < line.length()) {
-            // iPhone labels often have no colon ("ℹ Label Value").
-            // Offset comes directly from the logging helper, never guessed.
-            body.append("<div class='row'><span class='label'>")
-                    .append(escapeHtml(line.substring(0, pdfRow.valueStart)))
-                    .append("</span><span class='")
-                    .append(valueCss)
-                    .append("'>")
-                    .append(GELReportSourceLinks.escapeAndLinkify(line.substring(pdfRow.valueStart)))
-                    .append("</span></div>");
-        }
-        else if (valueCss != null && line.contains(":")) {
-            // Keep field labels black; color only the value as in the UI.
-            String[] parts = line.split(":", 2);
-            body.append("<div class='row'><span class='label'>")
-                    .append(escapeHtml(parts[0].trim()))
-                    .append(":</span> <span class='")
-                    .append(valueCss)
-                    .append("'>")
-                    .append(GELReportSourceLinks.escapeAndLinkify(parts.length > 1 ? parts[1].trim() : ""))
-                    .append("</span></div>");
-        }
-        else if (line.startsWith("✔")) {
-            body.append("<div class='ok'>").append(escaped).append("</div>");
-        }
-        else if (line.startsWith("⚠")) {
-            body.append("<div class='warn'>").append(escaped).append("</div>");
-        }
-        else if (line.startsWith("✖")) {
-            body.append("<div class='err'>").append(escaped).append("</div>");
-        }
-        else if (line.startsWith("ℹ") || line.startsWith("i ")) {
-            body.append("<div class='info'>").append(escaped).append("</div>");
-        }
-        else if (line.contains(":")) {
-
-            String[] parts = line.split(":", 2);
-
-            String label = escapeHtml(parts[0].trim());
-            String value = parts.length > 1 ? GELReportSourceLinks.escapeAndLinkify(parts[1].trim()) : "";
-
-            body.append("<div class='row'><span class='label'>")
-                    .append(label)
-                    .append(":</span> <span class='value'>")
-                    .append(value)
-                    .append("</span></div>");
-        }
-        else {
-            body.append("<div class='plain'>").append(escaped).append("</div>");
-        }
-    }
-
-    // =========================================================
-    // SECTIONS
-    // =========================================================
-    body.append("<div class='section-title'>Repair Summary / Τι επισκευάστηκε</div>");
-    body.append("<div class='line'></div><div class='line'></div><div class='line'></div><div class='line'></div>");
-
-    body.append("<div class='section-title'>Additional Notes / Επιπλέον παρατηρήσεις</div>");
-    body.append("<div class='line'></div><div class='line'></div><div class='line'></div>");
-
-    // =========================================================
-    // SIGNATURES
-    // =========================================================
-    body.append("<div class='signatures'>");
-
-    // NAMES
-    body.append("<div class='sig-row'>");
-
-    body.append("<div class='sig-block'>");
-    body.append("<div class='sig-line'></div>");
-    body.append("<div class='sig-label'>Technician Name / Όνομα τεχνικού</div>");
-    body.append("</div>");
-
-    body.append("<div class='sig-block'>");
-    body.append("<div class='sig-line'></div>");
-    body.append("<div class='sig-label'>Customer Name / Όνομα πελάτη</div>");
-    body.append("</div>");
-
-    body.append("</div>");
-
-    // SIGNATURES
-    body.append("<div class='sig-row'>");
-
-    body.append("<div class='sig-block'>");
-    body.append("<div class='sig-line'></div>");
-    body.append("<div class='sig-label'>Signature / Υπογραφή</div>");
-    body.append("</div>");
-
-    body.append("<div class='sig-block'>");
-    body.append("<div class='sig-line'></div>");
-    body.append("<div class='sig-label'>Signature / Υπογραφή</div>");
-    body.append("</div>");
-
-    body.append("</div>");
-
-    // DATE
-    body.append("<div class='sig-block-full'>");
-    body.append("<div class='sig-line'></div>");
-    body.append("<div class='sig-label'>Date / Ημερομηνία</div>");
-    body.append("</div>");
-
-    body.append("</div>");
-
-    // =========================================================
-    // FINAL HTML
-    // =========================================================
-    return "<html><head><meta charset='utf-8'/>"
-            + "<style>"
-
-            + "body{font-family:monospace;background:#ffffff;color:#111;padding:24px;margin:0;font-size:13px;line-height:1.45;}"
-
-            // HEADER
-            + ".header{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;padding-bottom:12px;border-bottom:2px solid #d4af37;}"
-            + ".header-left{display:flex;align-items:center;gap:14px;}"
-            + ".logo{width:52px;height:52px;}"
-            + ".header-text{display:flex;flex-direction:column;}"
-            + ".title{font-size:18px;font-weight:700;color:#000;margin-bottom:4px;}"
-            + ".company-detail{font-size:10px;color:#222;line-height:1.35;margin-top:2px;}.subtitle{font-size:12px;color:#444;}"
-            + ".header-meta{font-size:11px;color:#222;text-align:right;line-height:1.4;}"
-
-            // LOGS
-            + ".ok{color:#0b8f2d;font-weight:700;margin:6px 0;}"
-            + ".warn{color:#d98200;font-weight:700;margin:6px 0;}"
-            + ".err{color:#b00020;font-weight:700;margin:6px 0;}"
-            + ".info{color:#1565c0;font-weight:700;margin:6px 0;}"
-            + ".plain{margin:4px 0;white-space:pre-wrap;}"
-            + ".row{margin:4px 0;}"
-            + ".label{font-weight:700;color:#000;}"
-            + ".value{color:#222;}"
-            + ".value-ok{color:#0b7729;font-weight:700;}"
-            + ".value-warn{color:#855700;font-weight:700;}"
-            + ".value-err{color:#aa1630;font-weight:700;}"
-            + ".value-info{color:#176293;font-weight:700;}"
-            + ".source-link{color:inherit;text-decoration:underline;overflow-wrap:anywhere;word-break:break-word;}"
-            + ".space{height:10px;}"
-
-            // SECTIONS
-            + ".section-title{margin-top:22px;margin-bottom:10px;font-weight:700;font-size:15px;}"
-            + ".line{height:18px;border-bottom:1px solid #333;}"
-
-            // SIGNATURES
-            + ".signatures{margin-top:14px;break-inside:avoid;page-break-inside:avoid;}"
-            + ".sig-row{display:flex;justify-content:space-between;gap:40px;margin-bottom:14px;break-inside:avoid;page-break-inside:avoid;}"
-            + ".sig-block{width:45%;}"
-            + ".sig-block-full{width:60%;margin-top:12px;break-inside:avoid;page-break-inside:avoid;}"
-            + ".sig-line{border-bottom:2px solid #000;height:24px;margin-bottom:6px;}"
-            + ".sig-label{font-size:11px;color:#333;}"
-
-            + "</style></head><body>"
-            + body
-            + "</body></html>";
 }
 
     private void onExportSuccess(String message) {
@@ -2751,7 +2390,20 @@ private String buildHtmlReport(String report) {
             return;
         }
 
-        txtPreview.setText(data.replaceAll("\\n{3,}", "\n\n"));
+        if (remoteReport != null) {
+            String[] lines = data.split("\\n");
+            boolean[] visible = GELServiceReportLinePolicy.visibleMask(lines);
+            android.text.SpannableStringBuilder preview = new android.text.SpannableStringBuilder();
+            for (int i = 0; i < remoteReport.rows.size(); i++) {
+                if (visible[i]) {
+                    GELServiceLog.PdfRow row = remoteReport.rows.get(i);
+                    GELServiceUi.appendDiagnosticRow(preview, row);
+                }
+            }
+            txtPreview.setText(preview);
+        } else {
+            txtPreview.setText(GELServiceReportLinePolicy.cleanPreview(data));
+        }
     }
 
 
@@ -2767,7 +2419,7 @@ private String buildHtmlReport(String report) {
         int y = startY;
 
         // Page-1 identity.
-        // Saved professional branding is a separate paid entitlement.
+        // Render the professional branding authorized for this export.
         if (useProfessionalBrandingForCurrentExport) {
             Bitmap professionalLogo = getProfessionalLogoBitmap();
             if (professionalLogo != null) {
@@ -2828,47 +2480,13 @@ private String buildHtmlReport(String report) {
         c.drawText(osLine, x, y, text);
         y += 22;
 
-        // ONE AND ONLY intake block for the blank report.
-        c.drawText(
-                "Device intake condition / Κατάσταση παραλαβής συσκευής",
-                x,
-                y,
-                sectionTitle
-        );
-        y += 18;
+        c.drawText("Customer device (brand/model) / Συσκευή πελάτη (μάρκα και μοντέλο):",
+                x, y, text);
+        y += 16;
+        c.drawLine(x, y, PAGE_WIDTH - PAGE_MARGIN, y, text);
+        y += 22;
 
-        String[] intakeLines = new String[]{
-                "Screen (cracked/scratched) / Οθόνη (σπασμένη/γρατζουνισμένη)",
-                "Back cover / Πίσω καπάκι",
-                "Frame / Πλαίσιο",
-                "Camera lens / Φακός κάμερας",
-                "Charging port / Θύρα φόρτισης",
-                "Buttons / Κουμπιά",
-                "Speaker / Microphone / Ηχείο / Μικρόφωνο",
-                "Water signs / Ενδείξεις υγρασίας",
-                "Battery condition / Κατάσταση μπαταρίας"
-        };
-
-        Paint boxPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        boxPaint.setStyle(Paint.Style.STROKE);
-        boxPaint.setStrokeWidth(1.5f);
-        boxPaint.setColor(Color.BLACK);
-
-        for (String item : intakeLines) {
-            int boxSize = 10;
-
-            c.drawRect(x, y - 9, x + boxSize, y + 1, boxPaint);
-            c.drawText(" OK", x + boxSize + 4, y, text);
-
-            int dmgX = x + 80;
-            c.drawRect(dmgX, y - 9, dmgX + boxSize, y + 1, boxPaint);
-            c.drawText(" DAMAGED", dmgX + boxSize + 4, y, text);
-
-            c.drawText("— " + item, x + 170, y, text);
-            y += 16;
-        }
-
-        y += 24;
+        y = drawIntakeChecklist(c, x, y, text, null);
 
         c.drawText("Notes / Παρατηρήσεις:", x, y, sectionTitle);
         y += 20;
@@ -2955,53 +2573,14 @@ private String buildHtmlReport(String report) {
             c.drawText(osLine, x, y, text);
             y += 22;
 
-            Paint sectionTitle = new Paint(text);
-            sectionTitle.setFakeBoldText(true);
-
-            c.drawText("Device intake condition / Κατάσταση παραλαβής συσκευής", x, y, sectionTitle);
-            y += 18;
-
-            String[] intakeLines = new String[]{
-                    "Screen (cracked/scratched) / Οθόνη (σπασμένη/γρατζουνισμένη)",
-                    "Back cover / Πίσω καπάκι",
-                    "Frame / Πλαίσιο",
-                    "Camera lens / Φακός κάμερας",
-                    "Charging port / Θύρα φόρτισης",
-                    "Buttons / Κουμπιά",
-                    "Speaker / Microphone / Ηχείο / Μικρόφωνο",
-                    "Water signs / Ενδείξεις υγρασίας",
-                    "Battery condition / Κατάσταση μπαταρίας"
-            };
-
-            Paint boxPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            boxPaint.setStyle(Paint.Style.STROKE);
-            boxPaint.setStrokeWidth(1.5f);
-
-            for (String s : intakeLines) {
-                int boxSize = 10;
-
-                c.drawRect(x, y - 9, x + boxSize, y + 1, boxPaint);
-                c.drawText(" OK", x + boxSize + 4, y, text);
-
-                int dmgX = x + 80;
-                c.drawRect(dmgX, y - 9, dmgX + boxSize, y + 1, boxPaint);
-                c.drawText(" DAMAGED", dmgX + boxSize + 4, y, text);
-
-                c.drawText("— " + s, x + 170, y, text);
-                y += 16;
-            }
-
+            c.drawText(ServiceReportForm.Field.DEVICE.pdfLabel() + ":", x, y, text);
+            y += 16;
+            drawReportEntry(c, reportForm.text(ServiceReportForm.Field.DEVICE),
+                    x, y, PAGE_WIDTH - PAGE_MARGIN, text);
             y += 24;
 
-            c.drawText("Notes / Παρατηρήσεις:", x, y, sectionTitle);
-            y += 20;
+            return drawIntakeChecklist(c, x, y, text, reportForm);
 
-            for (int i = 0; i < 3; i++) {
-                c.drawLine(x, y, x + 450, y, text);
-                y += 20;
-            }
-
-            y += 10;
         }
 
         return y;
@@ -3056,7 +2635,7 @@ private String buildHtmlReport(String report) {
                     Toast.LENGTH_LONG).show();
             return null;
         }
-        String report = txtPreview.getText().toString();
+        String report = reportSourceText();
 
         if (report == null
                 || report.trim().isEmpty()
@@ -3066,7 +2645,7 @@ private String buildHtmlReport(String report) {
                 exportProgress.setVisibility(View.GONE);
             }
 
-            showEmptyReportOptionsDialog();
+            showEmptyReportOptionsDialog(false);
             return null;
         }
 
@@ -3088,19 +2667,24 @@ private String buildHtmlReport(String report) {
         throw new Exception("MediaStore insert failed");
     }
 
-    OutputStream out = resolver.openOutputStream(uri);
-
-    if (out == null) {
-        throw new Exception("OutputStream null");
+    try {
+        try (OutputStream out = resolver.openOutputStream(uri)) {
+            if (out == null) throw new java.io.IOException("Could not open PDF download");
+            out.write(data);
+        }
+        values.clear();
+        values.put(MediaStore.Downloads.IS_PENDING, 0);
+        if (resolver.update(uri, values, null, null) != 1) {
+            throw new java.io.IOException("Could not publish PDF download");
+        }
+    } catch (Exception e) {
+        try {
+            resolver.delete(uri, null, null);
+        } catch (RuntimeException cleanupFailure) {
+            e.addSuppressed(cleanupFailure);
+        }
+        throw e;
     }
-
-    out.write(data);
-    out.flush();
-    out.close();
-
-    values.clear();
-    values.put(MediaStore.Downloads.IS_PENDING, 0);
-    resolver.update(uri, values, null, null);
 
     // 🔥 FORCE VISIBILITY (για όλες τις συσκευές)
     try {
@@ -3174,9 +2758,8 @@ private void sharePdf(Uri uri) {
             uri
     );
 
-    intent.addFlags(
-            Intent.FLAG_GRANT_READ_URI_PERMISSION
-    );
+    intent.setClipData(ClipData.newRawUri("GEL Service Report", uri));
+    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
 
     try {
 
@@ -3204,20 +2787,15 @@ private void sharePdf(Uri uri) {
     @Override
     protected void onDestroy() {
         cancelReportAuthorisationTimeout();
-        cleanupHtmlPrintWebView();
+        if (reportPreviewDialog != null) {
+            finishSingleReport(false);
+            reportPreviewDialog.dismiss();
+        }
+        if (reportFormDialog != null) reportFormDialog.dismiss();
         if (billingManager != null) {
             billingManager.close();
             billingManager = null;
         }
         super.onDestroy();
-    }
-
-    private String escapeHtml(String s) {
-        if (s == null) return "";
-        return s.replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;")
-                .replace("\"", "&quot;")
-                .replace("'", "&#39;");
     }
 }
