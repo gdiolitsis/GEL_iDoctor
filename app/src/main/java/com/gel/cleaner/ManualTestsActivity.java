@@ -15018,13 +15018,9 @@ private void lab14LogFinalScore(
     String categoryText = lab14DisplayStressClass(lbl, gr)
             + (gr ? " — απόκριση σε αυτό το φορτίο, όχι SoH"
                   : " — response under this load, not SoH");
-    if ("Critical".equals(lbl) || "Weak".equals(lbl)) {
-        logLabelWarnValue(condLabel, categoryText);
-    } else if ("Excellent".equals(lbl) || "Good".equals(lbl) || "Normal".equals(lbl)) {
-        logLabelOkValue(condLabel, categoryText);
-    } else {
-        logLabelValue(condLabel, categoryText);
-    }
+    // Raw experimental category is neutral; the combined measured
+    // voltage + recovery verdict below carries the meaningful color.
+    logLabelValue(condLabel, categoryText);
     // Measured voltage evidence is presented above; do not repeat speculative advice here.
 
     // ----------------------------------------------------
@@ -24526,7 +24522,7 @@ private void lab14LogVoltageBehaviorSummary(
             Float.isNaN(lab14FirstHardVoltage) ||
             Float.isNaN(lab14LowestHardVoltage)) {
 
-        logLabelWarnValue(
+        logLabelValue(
                 gr ? "Συμπεριφορά τάσης" : "Voltage behavior",
                 gr ? "Ανεπαρκή δεδομένα" : "Insufficient data"
         );
@@ -24575,7 +24571,7 @@ private void lab14LogVoltageBehaviorSummary(
 
     if (voltageSettlingDetected) {
 
-        logLabelWarnValue(
+        logLabelValue(
                 gr ? "Αρχική πτώση" : "Initial hard sag",
                 gr
                         ? "Δεν υπολογίζεται — εντοπίστηκε αρχική σταθεροποίηση τάσης"
@@ -24593,7 +24589,7 @@ private void lab14LogVoltageBehaviorSummary(
     } else {
 
         if (initialSag >= 0.080f) {
-            logLabelWarnValue(gr ? "Αρχική πτώση" : "Initial hard sag",
+            logLabelValue(gr ? "Αρχική πτώση" : "Initial hard sag",
                     String.format(Locale.US, "%.3f V", initialSag));
         } else {
             logLabelOkValue(gr ? "Αρχική πτώση" : "Initial hard sag",
@@ -24602,7 +24598,7 @@ private void lab14LogVoltageBehaviorSummary(
     }
 
     if (worstSag >= 0.080f) {
-        logLabelWarnValue(gr ? "Μέγιστη πτώση" : "Worst sag",
+        logLabelValue(gr ? "Μέγιστη πτώση" : "Worst sag",
                 String.format(Locale.US, "%.3f V", worstSag));
     } else {
         logLabelOkValue(gr ? "Μέγιστη πτώση" : "Worst sag",
