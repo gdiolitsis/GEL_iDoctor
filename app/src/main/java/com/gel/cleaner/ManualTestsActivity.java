@@ -17705,7 +17705,7 @@ private boolean lab14AbortOnEmergencyThermalStatus() {
     final boolean greek = AppLang.isGreek(this);
     final String name = status >= android.os.PowerManager.THERMAL_STATUS_SHUTDOWN
             ? "SHUTDOWN" : "EMERGENCY";
-    logLabelWarnValue(greek ? "Αυτόματη θερμική διακοπή" : "Automatic thermal stop",
+    logLabelErrorValue(greek ? "Αυτόματη θερμική διακοπή" : "Automatic thermal stop",
             greek
                 ? "Η καταπόνηση διακόπηκε: το Android ανέφερε " + name
                         + " (θερμική κατάσταση " + status + ")."
