@@ -8,19 +8,19 @@ import java.util.List;
 /**
  * Structured evidence consumed by Lab 27 and passed unchanged to Lab 28.
  * Lab 16's HIGH temperature bands are conservative screening thresholds,
- * NOT manufacturer limits or proof of defective components. An Android SEVERE
- * status separately establishes active system thermal protection.
+ * NOT manufacturer limits or proof of defective components. Android SEVERE
+ * remains logged but only CRITICAL and above downgrade certification.
  *
  * Lab 15's net rate is context-sensitive and is not a fault/grade driver.
  * Battery charge percentage, free RAM/storage and uptime are NEVER drivers.
  */
 final class Lab27GradeDrivers {
-    static final int EVIDENCE_SCHEMA = 1;
+    static final int EVIDENCE_SCHEMA = 2;
     static final long MAX_EVIDENCE_AGE_MS = 12L * 60L * 60L * 1000L;
 
     enum Driver {
         CAMERA,
-        THERMAL_OS_SEVERE,
+        THERMAL_OS_CRITICAL,
         THERMAL_HIGH_BATTERY,
         THERMAL_HIGH_CPU,
         THERMAL_HIGH_GPU,
@@ -37,7 +37,7 @@ final class Lab27GradeDrivers {
         LAB9_USER_REPORTED_LIGHT_FAILURE;
 
         boolean isConfirmedFailure() {
-            return this == CAMERA || this == THERMAL_OS_SEVERE
+            return this == CAMERA || this == THERMAL_OS_CRITICAL
                     || isLab9UserReportedFailure();
         }
 
@@ -73,9 +73,9 @@ final class Lab27GradeDrivers {
                 case CAMERA:
                     return gr ? "Lab 8: Επιβεβαιωμένη αποτυχία ζωντανής εικόνας κάμερας."
                               : "Lab 8: Confirmed live camera-preview failure.";
-                case THERMAL_OS_SEVERE:
-                    return gr ? "Lab 16: Το Android ανέφερε σοβαρή θερμική προστασία που περιορίζει τη λειτουργία."
-                              : "Lab 16: Android reported severe thermal protection affecting operation.";
+                case THERMAL_OS_CRITICAL:
+                    return gr ? "Lab 16: Το Android ανέφερε κρίσιμη θερμική προστασία που περιορίζει τη λειτουργία."
+                              : "Lab 16: Android reported critical thermal protection affecting operation.";
                 case CHARGING_OVERHEAT:
                     return gr ? "Lab 15: Καταγράφηκε θερμοκρασία μπαταρίας τουλάχιστον 45°C κατά τη φόρτιση. Η αιτία παραμένει άγνωστη."
                               : "Lab 15: Battery reached at least 45°C during charging; the cause is unknown.";
@@ -103,7 +103,7 @@ final class Lab27GradeDrivers {
                 case CAMERA:
                     return gr ? "Επανάλαβε το Lab 8 με ζωντανή εικόνα από κάθε κάμερα."
                               : "Repeat Lab 8 live-preview checks for each camera.";
-                case THERMAL_OS_SEVERE:
+                case THERMAL_OS_CRITICAL:
                     return gr ? "Διακοπή έντονης χρήσης/φόρτισης, ψύξη της συσκευής και επανέλεγχος Lab 16. Αν επιμένει, τεχνικός έλεγχος."
                               : "Stop heavy use/charging, allow the device to cool, then repeat Lab 16. Seek service if persistent.";
                 case CHARGING_OVERHEAT:
@@ -153,8 +153,8 @@ final class Lab27GradeDrivers {
             boolean chargingOverheat, boolean chargingDisconnect) {
         EnumSet<Driver> values = EnumSet.noneOf(Driver.class);
         if (confirmedCameraFailure) values.add(Driver.CAMERA);
-        if (osThermalStatus >= Lab16ThermalCorrelation.OS_SEVERE)
-            values.add(Driver.THERMAL_OS_SEVERE);
+        if (osThermalStatus >= 4)
+            values.add(Driver.THERMAL_OS_CRITICAL);
         if (sectorTemps != null && sectorTemps.length == Lab16ThermalCorrelation.N) {
             for (int i = 0; i < sectorTemps.length; i++) {
                 if (Lab16ThermalCorrelation.level(i, sectorTemps[i])
