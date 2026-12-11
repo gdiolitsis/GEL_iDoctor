@@ -3727,7 +3727,7 @@ private void appendHtml(String html) {
             clean = clean + "<br>";
         }
 
-        CharSequence add = Html.fromHtml(clean);
+        CharSequence add = GelLogColorFormatter.render(clean);
 
         txtLog.setText(TextUtils.concat(cur, add));
 

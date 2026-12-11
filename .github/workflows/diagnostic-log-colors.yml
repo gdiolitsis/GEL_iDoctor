@@ -1,0 +1,31 @@
+name: Diagnostic log colors — focused Android QA
+on:
+  pull_request:
+    paths:
+      - 'app/src/main/java/com/gel/cleaner/GelLogColorFormatter.java'
+      - 'app/src/main/java/com/gel/cleaner/ManualTestsActivity.java'
+      - 'app/src/test/java/com/gel/cleaner/GelLogColorFormatterTest.java'
+      - '.github/workflows/diagnostic-log-colors.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  color-rendering:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+      - name: Install Android compile SDK
+        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+      - name: Fetch promoted native dependency
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/webrtc/fetch_promoted_webrtc.sh --production-only
+      - name: Compile Android and run log-color regression tests
+        run: ./gradlew :app:testDebugUnitTest --tests com.gel.cleaner.GelLogColorFormatterTest --no-daemon --console=plain
