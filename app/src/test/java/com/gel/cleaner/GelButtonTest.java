@@ -46,6 +46,29 @@ public class GelButtonTest {
             assertFits(button);
         }
     }
+    @Test public void allCommonActionLabelsFitInNarrowButtonAtLargeFonts() {
+        String[] labels = {"OK", "ΣΥΝΕΧΕΙΑ", "ΑΚΥΡΟ", "ΤΕΛΟΣ ΤΕΣΤ",
+                "ΕΞΑΓΩΓΗ ΑΝΑΦΟΡΑΣ", "ΕΠΑΝΑΛΗΨΗ ΔΟΚΙΜΗΣ", "START", "CONTINUE",
+                "CANCEL", "END TEST", "EXPORT SERVICE REPORT"};
+        for (String language : new String[]{"el","en"}) for (float scale : new float[]{1f, 1.5f, 2f}) {
+            Context context = context(scale,language);
+            for (String label : labels) {
+                LinearLayout root = new LinearLayout(context);
+                root.setOrientation(LinearLayout.VERTICAL);
+                GelButton button = new GelButton(context);
+                button.setText(label);
+                button.setTextSize(20f);
+                root.addView(button,new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, 36));
+                int width = Math.round(220 * context.getResources().getDisplayMetrics().density);
+                root.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+                root.layout(0,0,width,root.getMeasuredHeight());
+                assertFits(button);
+            }
+        }
+    }
+
     @Test public void allMainMenuButtonsFitWithGreekEnglishAndLargeFonts() {
         for (String language : new String[]{"el","en"}) for (float scale : new float[]{1f,2f}) {
             Context context=context(scale,language);
