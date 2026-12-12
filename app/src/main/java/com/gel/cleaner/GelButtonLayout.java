@@ -3,9 +3,8 @@ package com.gel.cleaner;
 import android.app.Dialog;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Button;
 import android.view.Gravity;
-import android.content.res.Configuration;
+import android.widget.Button;
 import android.widget.TextView;
 
 /** Also covers buttons inflated by platform/AppCompat dialog templates. */
