@@ -69,6 +69,36 @@ public class GelButtonTest {
         }
     }
 
+    @Test public void allTextButtonsRecoverFromUnweightedZeroHeight() {
+        for (String label : new String[]{"OK", "ΣΥΝΕΧΕΙΑ", "ΕΞΑΓΩΓΗ", "CANCEL"}) {
+            Context ctx = context(2f, "el");
+            LinearLayout panel = new LinearLayout(ctx);
+            panel.setOrientation(LinearLayout.VERTICAL);
+            GelButton button = new GelButton(ctx);
+            button.setText(label);
+            panel.addView(button, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, 0));
+            assertEquals(ViewGroup.LayoutParams.WRAP_CONTENT,
+                    button.getLayoutParams().height);
+            int width = Math.round(220 * ctx.getResources().getDisplayMetrics().density);
+            panel.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            panel.layout(0, 0, width, panel.getMeasuredHeight());
+            assertFits(button);
+        }
+    }
+
+    @Test public void weightedZeroHeightIsPreserved() {
+        Context ctx = context(1f, "el");
+        LinearLayout panel = new LinearLayout(ctx);
+        GelButton button = new GelButton(ctx);
+        button.setText("ΕΝΑΡΞΗ");
+        panel.addView(button, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        assertEquals(0, button.getLayoutParams().height);
+        assertEquals(1f, ((LinearLayout.LayoutParams) button.getLayoutParams()).weight, 0f);
+    }
+
     @Test public void allMainMenuButtonsFitWithGreekEnglishAndLargeFonts() {
         for (String language : new String[]{"el","en"}) for (float scale : new float[]{1f,2f}) {
             Context context=context(scale,language);
