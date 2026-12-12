@@ -29,11 +29,9 @@ android {
         minSdk = 26
         targetSdk = 36
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
-        // Public-facing v55 (5.4) uses monotonically increasing
-        // versionCode 81 for the next release after the v54 AAB (code 80).
-        // Version overrides remain available to CI if a later code is needed.
-        versionCode = (project.findProperty('gelQaVersionCode') ?: '89').toString().toInteger()
-        versionName = (project.findProperty('gelQaVersionName') ?: '6.0').toString()
+        // v6.1 tester release candidate (after Play v6.0 code 90).\n        // Play Console must confirm that 91 has not been used before upload.\n        // Version overrides remain available to CI.
+        versionCode = (project.findProperty('gelQaVersionCode') ?: '91').toString().toInteger()
+        versionName = (project.findProperty('gelQaVersionName') ?: '6.1').toString()
 
 // ✅ SINGLE SOURCE OF ABI TRUTH
         ndk {
