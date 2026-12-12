@@ -12,7 +12,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: gel-v61-qa-release-${{ github.ref }}
+  group: gel-v61-focused-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
