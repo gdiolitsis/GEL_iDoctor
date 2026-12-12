@@ -44,6 +44,34 @@ public class GelDialogOkLayoutTest {
         }
     }
 
+    @Test public void nonOkZeroHeightButtonAlsoRecovers() {
+        Context context = RuntimeEnvironment.getApplication();
+        LinearLayout parent = new LinearLayout(context);
+        parent.setOrientation(LinearLayout.VERTICAL);
+        GelButton action = new GelButton(context);
+        action.setText("ΕΝΑΡΞΗ ΕΛΕΓΧΟΥ");
+        parent.addView(action, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0));
+        GelButtonLayout.fit(parent);
+        assertEquals(ViewGroup.LayoutParams.WRAP_CONTENT, action.getLayoutParams().height);
+        assertTrue(action.getMinimumHeight() >=
+                Math.round(48 * context.getResources().getDisplayMetrics().density));
+    }
+
+    @Test public void weightedZeroHeightRemainsWeighted() {
+        Context context = RuntimeEnvironment.getApplication();
+        LinearLayout parent = new LinearLayout(context);
+        parent.setOrientation(LinearLayout.VERTICAL);
+        GelButton action = new GelButton(context);
+        action.setText("ΣΥΝΕΧΕΙΑ");
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+        parent.addView(action, params);
+        GelButtonLayout.fit(parent);
+        assertEquals(0, action.getLayoutParams().height);
+        assertEquals(1f, ((LinearLayout.LayoutParams) action.getLayoutParams()).weight, 0f);
+    }
+
     @Test public void preservesActionAndOtherButtons() {
         Context context = RuntimeEnvironment.getApplication();
         LinearLayout parent = new LinearLayout(context);
