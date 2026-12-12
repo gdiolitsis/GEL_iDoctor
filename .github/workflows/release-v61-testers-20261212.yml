@@ -1,0 +1,95 @@
+name: GEL iDoctor v6.1 — signed tester APK and Play AAB
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/release-v61-testers-20261212.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: gel-v61-qa-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  signed-v61:
+    if: github.repository == 'gdiolitsis/GEL_iDoctor' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+      - name: Install Android SDK
+        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
+      - name: Download pinned WebRTC native dependency
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/webrtc/fetch_promoted_webrtc.sh --production-only
+      - name: Verify source version and compatibility fixes
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -F "?: '91'" app/build.gradle
+          grep -F "?: '6.1'" app/build.gradle
+          grep -F 'GelLogColorFormatter.render(clean)' app/src/main/java/com/gel/cleaner/ManualTestsActivity.java
+          grep -F 'collapsedUnweighted' app/src/main/java/com/gel/cleaner/GelButtonLayout.java
+          grep -F 'params.height == 0' app/src/main/java/com/gel/cleaner/GelButton.java
+      - name: Build and verify full Android unit test suite
+        run: ./gradlew :app:testDebugUnitTest --no-daemon --console=plain
+      - name: Build matching APK and AAB from exact main commit
+        run: ./gradlew :app:assembleRelease :app:bundleRelease --no-daemon --console=plain
+      - name: Sign, verify and stage v6.1 artifacts
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS_PASSWORD: ${{ secrets.KEY_ALIAS_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${KEYSTORE_B64:?Missing signing secret}"
+          : "${KEYSTORE_PASSWORD:?Missing signing secret}"
+          : "${KEY_ALIAS_PASSWORD:?Missing signing secret}"
+          : "${KEY_ALIAS:?Missing signing secret}"
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/gel-v61.jks"
+          expected="73b2c36144a1c814c92fea0ee71a6be408c2f111db20bddea24f95ad958b0964"
+          actual="$(keytool -list -v -keystore "$RUNNER_TEMP/gel-v61.jks" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" | awk '/SHA256:/ {print $2; exit}' | tr -d ':\r ' | tr '[:upper:]' '[:lower:]')"
+          test "$actual" = "$expected" || { echo 'SIGNING_KEY_MISMATCH'; exit 1; }
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          out="$RUNNER_TEMP/GEL_iDoctor_v6.1"
+          mkdir -p "$out"
+          unsigned="app/build/outputs/apk/release/app-release-unsigned.apk"
+          bundle="app/build/outputs/bundle/release/app-release.aab"
+          test -s "$unsigned"
+          test -s "$bundle"
+          "$tools/zipalign" -f 4 "$unsigned" "$RUNNER_TEMP/v61-aligned.apk"
+          "$tools/apksigner" sign --ks "$RUNNER_TEMP/gel-v61.jks" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_ALIAS_PASSWORD --ks-key-alias "$KEY_ALIAS" --out "$out/GEL_iDoctor_v6.1_signed.apk" "$RUNNER_TEMP/v61-aligned.apk"
+          "$tools/apksigner" verify --verbose --print-certs "$out/GEL_iDoctor_v6.1_signed.apk"
+          "$tools/zipalign" -c -v 4 "$out/GEL_iDoctor_v6.1_signed.apk"
+          "$tools/aapt2" dump badging "$out/GEL_iDoctor_v6.1_signed.apk" > "$out/APK_BADGING.txt"
+          grep -F "package: name='com.gel.iDoctor' versionCode='91' versionName='6.1'" "$out/APK_BADGING.txt"
+          jarsigner -keystore "$RUNNER_TEMP/gel-v61.jks" -storepass "$KEYSTORE_PASSWORD" -keypass "$KEY_ALIAS_PASSWORD" -signedjar "$out/GEL_iDoctor_v6.1_Play_signed.aab" "$bundle" "$KEY_ALIAS"
+          jarsigner -verify -verbose -certs "$out/GEL_iDoctor_v6.1_Play_signed.aab"
+          sha256sum "$out/"*.apk "$out/"*.aab > "$out/SHA256SUMS.txt"
+          printf '%s\n' "$expected" > "$out/SIGNER_SHA256.txt"
+          git rev-parse HEAD > "$out/SOURCE_COMMIT.txt"
+          printf 'versionName=6.1\nversionCode=91\npackage=com.gel.iDoctor\n' > "$out/RELEASE.txt"
+          rm -f "$RUNNER_TEMP/gel-v61.jks" "$RUNNER_TEMP/v61-aligned.apk"
+      - name: Preserve signed tester APK and Play AAB
+        uses: actions/upload-artifact@v6
+        with:
+          name: GEL_iDoctor_v6.1_signed_APK_AAB
+          path: ${{ runner.temp }}/GEL_iDoctor_v6.1/
+          retention-days: 30
+          if-no-files-found: error
