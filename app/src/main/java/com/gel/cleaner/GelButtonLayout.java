@@ -5,6 +5,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.Gravity;
 import android.widget.Button;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /** Also covers buttons inflated by platform/AppCompat dialog templates. */
@@ -37,7 +38,12 @@ public final class GelButtonLayout {
                     button.getPaddingRight(), Math.max(unit, button.getPaddingBottom()));
             if (isOk) button.setGravity(Gravity.CENTER);
             ViewGroup.LayoutParams lp = button.getLayoutParams();
-            if (lp != null && (lp.height > 0 || (isOk && lp.height == 0))) {
+            // A zero-height, non-weighted LinearLayout button cannot show a label.
+            // Preserve weight-based 0dp layouts and constraint match-constraints.
+            boolean collapsedUnweighted = lp instanceof LinearLayout.LayoutParams
+                    && lp.height == 0
+                    && ((LinearLayout.LayoutParams) lp).weight == 0f;
+            if (lp != null && (lp.height > 0 || collapsedUnweighted)) {
                 lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
                 button.setLayoutParams(lp);
             }
