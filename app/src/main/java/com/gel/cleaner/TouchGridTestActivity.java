@@ -1,6 +1,7 @@
 package com.gel.cleaner;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -11,7 +12,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
-import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 
 /**
  * ============================================================
@@ -24,6 +25,7 @@ public class TouchGridTestActivity extends GELAutoActivityHook {
     // ========================================================
     // STATIC RESULTS (READ BY ManualTestsActivity)
     // ========================================================
+    static final int RESULT_NO_RESPONSE = RESULT_FIRST_USER + 1;
     public static final String EXTRA_TOTAL_ZONES = "lab6_total_zones";
     public static final String EXTRA_REMAINING_ZONES = "lab6_remaining_zones";
     public static int lastTotalZones = 0;
@@ -51,14 +53,16 @@ public class TouchGridTestActivity extends GELAutoActivityHook {
 
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
-        FrameLayout root = new FrameLayout(this);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.BLACK);
 
         gridView = new TouchGridView(this);
-        root.addView(gridView);
+        // Keep all 96 targets in their own area, never underneath the end/report action.
+        root.addView(gridView, new LinearLayout.LayoutParams(-1, 0, 1f));
 
         Button endButton = new com.gel.cleaner.GelButton(this);
-        endButton.setText(AppLang.isGreek(this) ? "ΤΕΛΟΣ ΤΕΣΤ" : "END TEST");
+        endButton.setText(AppLang.isGreek(this) ? "ΤΕΛΟΣ / ΜΗ ΑΠΟΚΡΙΣΗ" : "END / NO RESPONSE");
         endButton.setAllCaps(false);
         endButton.setTextColor(Color.WHITE);
         endButton.setTypeface(null, android.graphics.Typeface.BOLD);
@@ -78,13 +82,28 @@ public class TouchGridTestActivity extends GELAutoActivityHook {
         lp.bottomMargin = dp(20);
         endButton.setLayoutParams(lp);
 
-        endButton.setOnClickListener(v -> finishTouchGrid(false));
+        endButton.setOnClickListener(v -> {
+            boolean gr = AppLang.isGreek(this);
+            new AlertDialog.Builder(this)
+                    .setTitle(gr ? "Τέλος δοκιμής αφής" : "End touch test")
+                    .setMessage(gr ? "Δηλώστε μη απόκριση μόνο αν δοκιμάσατε τις ζώνες."
+                            : "Report no response only if you attempted the targets.")
+                    .setPositiveButton(gr ? "Η ΑΦΗ ΔΕΝ ΑΠΟΚΡΙΝΕΤΑΙ" : "TOUCH DOES NOT RESPOND",
+                            (d, w) -> finishTouchGrid(false, RESULT_NO_RESPONSE))
+                    .setNeutralButton(gr ? "ΤΕΛΟΣ ΤΕΣΤ" : "END TEST",
+                            (d, w) -> finishTouchGrid(false))
+                    .setNegativeButton(gr ? "ΣΥΝΕΧΕΙΑ" : "CONTINUE", null).show();
+        });
 
         root.addView(endButton);
         setContentView(root);
     }
 
     private void finishTouchGrid(boolean allTouched) {
+        finishTouchGrid(allTouched, RESULT_CANCELED);
+    }
+
+    private void finishTouchGrid(boolean allTouched, int incompleteResult) {
         int total = gridView.getTotalZones();
         int remaining = gridView.countUncleared();
         lastTotalZones = total;
@@ -92,7 +111,7 @@ public class TouchGridTestActivity extends GELAutoActivityHook {
         Intent result = new Intent();
         result.putExtra(EXTRA_TOTAL_ZONES, total);
         result.putExtra(EXTRA_REMAINING_ZONES, remaining);
-        setResult(allTouched && remaining == 0 ? RESULT_OK : RESULT_CANCELED, result);
+        setResult(allTouched && remaining == 0 ? RESULT_OK : incompleteResult, result);
         finish();
     }
 

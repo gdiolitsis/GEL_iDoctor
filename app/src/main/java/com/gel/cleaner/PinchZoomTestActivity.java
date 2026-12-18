@@ -1,6 +1,7 @@
 package com.gel.cleaner;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -22,6 +23,7 @@ import android.widget.TextView;
  * privileged service, raw touch coordinates in exported logs, or fake PASS.
  */
 public final class PinchZoomTestActivity extends GELAutoActivityHook {
+    static final int RESULT_NO_RESPONSE = RESULT_FIRST_USER + 1;
     public static final String EXTRA_DUAL_TOUCH = "lab6_pinch_dual_touch";
     public static final String EXTRA_ZOOM_IN = "lab6_pinch_zoom_in";
     public static final String EXTRA_ZOOM_OUT = "lab6_pinch_zoom_out";
@@ -95,7 +97,7 @@ public final class PinchZoomTestActivity extends GELAutoActivityHook {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         continueButton = makeButton(gr ? "ΣΥΝΕΧΕΙΑ" : "CONTINUE", true);
-        Button skipButton = makeButton(gr ? "ΠΑΡΑΛΕΙΨΗ" : "SKIP", false);
+        Button skipButton = makeButton(gr ? "ΠΑΡΑΛΕΙΨΗ / ΜΗ ΑΠΟΚΡΙΣΗ" : "SKIP / NO RESPONSE", false);
         LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(
                 0, dp(52), 1f);
         half.rightMargin = dp(7);
@@ -115,11 +117,34 @@ public final class PinchZoomTestActivity extends GELAutoActivityHook {
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
         root.addView(actions, bottom);
+        // The translated report button can wrap. Keep the gesture surface clear
+        // of both the measured header and footer, including larger system fonts.
+        View.OnLayoutChangeListener keepGestureAreaClear = (v, l, t, r, b, ol, ot, or, ob) -> {
+            int topMargin = Math.max(dp(150), header.getHeight());
+            int bottomMargin = Math.max(dp(140), actions.getHeight());
+            if (zone.topMargin != topMargin || zone.bottomMargin != bottomMargin) {
+                zone.topMargin = topMargin;
+                zone.bottomMargin = bottomMargin;
+                surface.setLayoutParams(zone);
+            }
+        };
+        header.addOnLayoutChangeListener(keepGestureAreaClear);
+        actions.addOnLayoutChangeListener(keepGestureAreaClear);
 
         continueButton.setOnClickListener(v -> {
             if (evidence.isComplete()) finishWith(RESULT_OK);
         });
-        skipButton.setOnClickListener(v -> finishWith(RESULT_FIRST_USER));
+        skipButton.setOnClickListener(v -> new AlertDialog.Builder(this)
+                .setTitle(gr ? "Παράλειψη ή καταγραφή μη απόκρισης" : "Skip or record no response")
+                .setMessage(gr ? "Αν δοκίμασες σωστά και το ζουμ δεν αποκρίθηκε, κατάγραψέ το."
+                        : "If you tried correctly and zoom did not respond, record it.")
+                .setPositiveButton(gr ? "ΔΕΝ ΑΠΟΚΡΙΝΕΤΑΙ" : "DOES NOT RESPOND",
+                        (d, w) -> {
+                            if (!evidence.isComplete()) finishWith(RESULT_NO_RESPONSE);
+                        })
+                .setNeutralButton(gr ? "ΠΑΡΑΛΕΙΨΗ" : "SKIP",
+                        (d, w) -> finishWith(RESULT_FIRST_USER))
+                .setNegativeButton(gr ? "ΣΥΝΕΧΕΙΑ ΔΟΚΙΜΗΣ" : "KEEP TESTING", null).show());
         exitButton.setOnClickListener(v -> {
             setResult(RESULT_CANCELED);
             finish();
