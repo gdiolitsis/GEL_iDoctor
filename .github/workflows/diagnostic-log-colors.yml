@@ -1,9 +1,17 @@
-name: Diagnostic log colors — focused Android QA
+name: Field diagnostic colors and sensor response — focused Android QA
 on:
   pull_request:
     paths:
       - 'app/src/main/java/com/gel/cleaner/GelLogColorFormatter.java'
       - 'app/src/main/java/com/gel/cleaner/ManualTestsActivity.java'
+      - 'app/src/main/java/com/gel/cleaner/Lab7CheckEvidence.java'
+      - 'app/src/main/java/com/gel/cleaner/ProximityCheckActivity.java'
+      - 'app/src/main/java/com/gel/cleaner/RotationCheckActivity.java'
+      - 'app/src/main/java/com/gel/cleaner/TouchGridTestActivity.java'
+      - 'app/src/main/java/com/gel/cleaner/PinchZoomTestActivity.java'
+      - 'app/src/main/java/com/gel/cleaner/EssentialHardwareChecksActivity.java'
+      - 'app/src/test/java/com/gel/cleaner/Lab7CheckEvidenceTest.java'
+      - 'app/src/test/java/com/gel/cleaner/FieldResponseContractTest.java'
       - 'app/src/test/java/com/gel/cleaner/GelLogColorFormatterTest.java'
       - '.github/workflows/diagnostic-log-colors.yml'
   workflow_dispatch:
@@ -27,5 +35,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash tools/webrtc/fetch_promoted_webrtc.sh --production-only
-      - name: Compile Android and run log-color regression tests
-        run: ./gradlew :app:testDebugUnitTest --tests com.gel.cleaner.GelLogColorFormatterTest --no-daemon --console=plain
+      - name: Compile Android and run field regression tests
+        run: |
+          ./gradlew :app:testDebugUnitTest \
+            --tests com.gel.cleaner.GelLogColorFormatterTest \
+            --tests com.gel.cleaner.Lab7CheckEvidenceTest \
+            --tests com.gel.cleaner.FieldResponseContractTest \
+            --tests com.gel.cleaner.Lab6PinchWorkflowContractTest \
+            --tests com.gel.cleaner.GelPinchZoomEvidenceTest \
+            --tests com.gel.cleaner.Lab9EssentialHardwareContractTest \
+            --tests com.gel.cleaner.Lab9CertificationEvidenceTest \
+            --tests com.gel.cleaner.Lab27CertificationGateTest \
+            --no-daemon --console=plain

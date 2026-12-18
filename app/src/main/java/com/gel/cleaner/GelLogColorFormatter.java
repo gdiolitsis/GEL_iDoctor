@@ -1,6 +1,9 @@
 package com.gel.cleaner;
 
 import android.graphics.Color;
+import android.os.Build;
+import android.text.TextUtils;
+import android.widget.TextView;
 import android.text.Html;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
@@ -20,6 +23,20 @@ final class GelLogColorFormatter {
             Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
 
     private GelLogColorFormatter() {}
+
+    static void configureLogView(TextView view) {
+        view.setTextColor(Color.WHITE);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            // We already supply a dark surface and explicit semantic colors.
+            // Never change global accessibility / display color settings.
+            view.setForceDarkAllowed(false);
+        }
+    }
+
+    static void appendRendered(TextView view, CharSequence current, CharSequence addition) {
+        // Explicit SPANNABLE buffer preserves old and new native spans on the widget.
+        view.setText(TextUtils.concat(current, addition), TextView.BufferType.SPANNABLE);
+    }
 
     static CharSequence render(String html) {
         if (html == null || html.isEmpty()) return "";

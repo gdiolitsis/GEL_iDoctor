@@ -29,9 +29,11 @@ android {
         minSdk = 26
         targetSdk = 36
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
-        // v6.1 tester release candidate (after Play v6.0 code 90).\n        // Play Console must confirm that 91 has not been used before upload.\n        // Version overrides remain available to CI.
-        versionCode = (project.findProperty('gelQaVersionCode') ?: '91').toString().toInteger()
-        versionName = (project.findProperty('gelQaVersionName') ?: '6.1').toString()
+        // v6.2 closed-testing candidate (after Play v6.1 code 91).
+        // Confirm versionCode 92 is unused in Play Console before upload.
+        // Version overrides remain available to CI.
+        versionCode = (project.findProperty('gelQaVersionCode') ?: '92').toString().toInteger()
+        versionName = (project.findProperty('gelQaVersionName') ?: '6.2').toString()
 
 // ✅ SINGLE SOURCE OF ABI TRUTH
         ndk {

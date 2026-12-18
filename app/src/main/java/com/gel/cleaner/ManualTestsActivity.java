@@ -1341,7 +1341,12 @@ logContainer.setOrientation(LinearLayout.VERTICAL);
 
 txtLog = new TextView(this);
 txtLog.setTextSize(13f);
-txtLog.setTextColor(0xFFFFFFFF);
+GelLogColorFormatter.configureLogView(txtLog);
+if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+    // Opt this already-dark log panel out of Android Force Dark only.
+    // System-wide accessibility color correction remains under user control.
+    logScroll.setForceDarkAllowed(false);
+}
 txtLog.setPadding(dp(12), dp(12), dp(12), dp(12));
 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
     txtLog.setText(Html.fromHtml(
@@ -3729,7 +3734,7 @@ private void appendHtml(String html) {
 
         CharSequence add = GelLogColorFormatter.render(clean);
 
-        txtLog.setText(TextUtils.concat(cur, add));
+        GelLogColorFormatter.appendRendered(txtLog, cur, add);
 
         if (logScroll != null) {
             logScroll.post(() -> {
@@ -8652,14 +8657,16 @@ private void lab7RotationAndProximityManual() {
                   + "Βήμα 2:\n"
                   + "Καλύψτε με το χέρι σας τον αισθητήρα εγγύτητας, "
                   + "στο επάνω μέρος της οθόνης, στην περιοχή ειδοποιήσεων.\n"
-                  + "Παρατηρήστε αν αλλάζει η ένδειξη του αισθητήρα εγγύτητας."
+                  + "Αν δεν υπάρξει απόκριση, πλησιάστε τη συσκευή στο αυτί. "
+                  + "Διατίθεται προαιρετική δοκιμή με κλήση."
                 : "Step 1:\n"
                   + "Rotate the device slowly.\n"
                   + "The screen stays in portrait. The sensor measures posture, not Android auto-rotate.\n\n"
                   + "Step 2:\n"
                   + "Cover the proximity sensor with your hand, "
                   + "at the top of the screen, to the notification area.\n"
-                  + "Check whether the proximity sensor reading changes.";
+                  + "If there is no response, bring the phone near your ear. "
+                  + "An optional call test is available.";
 
         AlertDialog.Builder b =
                 new AlertDialog.Builder(
@@ -8803,6 +8810,13 @@ if (!isFinishing() && !isDestroyed()) {
             d.dismiss();
 
             lab7RotationVerified = false;
+            // Do not reuse a previous successful Lab 7 after a fresh incomplete run.
+            getSharedPreferences("GEL_DIAG", MODE_PRIVATE).edit()
+                    .remove("lab27_required_wall_7")
+                    .remove("lab27_required_device_7")
+                    .remove("lab27_required_ok_7")
+                    .remove("lab27_cert_schema").apply();
+            lab27ActiveBasicLab = null;
             startActivityForResult(
                     new Intent(this, RotationCheckActivity.class),
                     7007
@@ -32948,6 +32962,12 @@ if (requestCode == REQ_LAB9_ESSENTIALS) {
             } else if (EssentialHardwareChecksActivity.USER_CONFIRMED.equals(status)) {
                 logLabelOkValue(names[i], gr ? "Επιβεβαιώθηκε από τον χρήστη"
                                                : "Confirmed by the user");
+            } else if (EssentialHardwareChecksActivity.USER_NO_RESPONSE.equals(status)
+                    && EssentialHardwareChecksActivity.EXTRA_NFC.equals(keys[i])) {
+                // Optional NFC remains outside the Lab 27 grading, despite yellow display.
+                logLabel(names[i], gr ? "Δηλώθηκε μη απόκριση — δεν αποδεικνύεται βλάβη"
+                        : "No response reported — no fault inferred", "#FFD700",
+                        GelDiagnosticSeverity.Level.NEUTRAL);
             } else if (EssentialHardwareChecksActivity.USER_FAILED.equals(status)) {
                 logLabelErrorValue(names[i], gr ? "Ο χρήστης επιβεβαίωσε ότι δεν λειτούργησε"
                                                   : "User confirmed it did not work");
@@ -33000,6 +33020,16 @@ if (requestCode == REQ_LAB6_TOUCH) {
                 gr ? "Περιορισμός" : "Limitation",
                 gr ? "Δεν αποδεικνύεται απουσία ghost touches ή πλήρης ακεραιότητα digitizer"
                    : "Does not prove absence of ghost touches or full digitizer integrity");
+    } else if (resultCode == TouchGridTestActivity.RESULT_NO_RESPONSE && valid && remaining > 0) {
+        logLabelWarnValue(gr ? "Έλεγχος αφής" : "Touch grid test",
+                gr ? "Δηλώθηκε μη απόκριση σε ζώνες αφής — απαιτείται επανέλεγχος"
+                   : "No response reported in touch targets — recheck required");
+        logLabelValue(gr ? "Στόχοι που πατήθηκαν" : "Targets touched",
+                (total - remaining) + " / " + total);
+        // An incomplete grid cannot become a successful Lab 6 from an old run.
+        getSharedPreferences("GEL_DIAG", MODE_PRIVATE).edit()
+                .remove("lab27_required_wall_6")
+                .remove("lab27_cert_schema").apply();
     } else if (resultCode == RESULT_CANCELED) {
         logLabelValue(
                 gr ? "Έλεγχος αφής" : "Touch grid test",
@@ -33074,8 +33104,10 @@ if (requestCode == REQ_LAB6_PINCH) {
     boolean completed = pinchConsistent && dual && zoomIn && zoomOut
             && resultCode == RESULT_OK;
     boolean skipped = pinchConsistent && resultCode == RESULT_FIRST_USER;
+    boolean noResponse = pinchConsistent && resultCode == PinchZoomTestActivity.RESULT_NO_RESPONSE
+            && !(dual && zoomIn && zoomOut);
 
-    if (!completed && !skipped) {
+    if (!completed && !skipped && !noResponse) {
         logLabelValue(gr ? "Ζουμ δύο δαχτύλων" : "Pinch-to-zoom",
                 gr ? "Μη έγκυρο ή ελλιπές αποτέλεσμα — ΑΓΝΩΣΤΟ"
                    : "Missing or inconsistent evidence — UNKNOWN");
@@ -33113,6 +33145,10 @@ if (requestCode == REQ_LAB6_PINCH) {
         logLabelOkValue(gr ? "Αποτέλεσμα pinch-to-zoom" : "Pinch-to-zoom result",
                 gr ? "PASS — μεγέθυνση και σμίκρυνση επαληθεύτηκαν"
                    : "PASS — both zoom directions verified");
+    } else if (noResponse) {
+        logLabelWarnValue(gr ? "Αποτέλεσμα pinch-to-zoom" : "Pinch-to-zoom result",
+                gr ? "Δηλώθηκε μη απόκριση — χωρίς συμπέρασμα βλάβης"
+                   : "No response reported — no hardware fault inferred");
     } else {
         logLabelValue(gr ? "Αποτέλεσμα pinch-to-zoom" : "Pinch-to-zoom result",
                 gr ? "Μερικός ή παραλειφθείς έλεγχος — χωρίς συνολικό PASS"
@@ -33247,6 +33283,14 @@ if (requestCode == 7007) {
                      + "Δεν ελέγχθηκε η αυτόματη περιστροφή του Android."
                    : "Posture change was measured by a sensor. "
                      + "Android auto-rotate was not tested.");
+    } else if (resultCode == Lab7CheckEvidence.NO_RESPONSE) {
+        logLabelWarnValue(gr ? "Περιστροφή" : "Rotation",
+                gr ? "Δηλώθηκε μη απόκριση — απαιτείται επανέλεγχος"
+                   : "No response reported — recheck required");
+    } else if (resultCode == Lab7CheckEvidence.NOT_AVAILABLE) {
+        logLabelValue(gr ? "Περιστροφή" : "Rotation",
+                gr ? "Δεν είναι διαθέσιμη μέτρηση μέσω Android"
+                   : "Android measurement unavailable");
     } else if (resultCode == RESULT_FIRST_USER) {
         logLabelValue(gr ? "Περιστροφή" : "Rotation",
                 gr ? "ΠΑΡΑΛΕΙΦΘΗΚΕ — συνεχίζεται ανεξάρτητα ο έλεγχος εγγύτητας"
@@ -33281,14 +33325,32 @@ if (requestCode == 8008) {
                  : "Sensor indication change was measured.");
         logInfo(gr ? "Δεν ελέγχθηκε αν σβήνει η οθόνη σε πραγματική τηλεφωνική κλήση."
                    : "In-call screen blanking was not tested.");
-    } else {
+    } else if (resultCode == Lab7CheckEvidence.MANUAL_CONFIRMED) {
+        logLabelOkValue(gr ? "Αισθητήρας εγγύτητας" : "Proximity sensor",
+                gr ? "Επιβεβαιώθηκε χειροκίνητα: η οθόνη έσβησε και άναψε σε κλήση"
+                   : "User-confirmed: screen turned off and on during a call");
+        logInfo(gr ? "Δήλωση χρήστη — όχι αυτόματη μέτρηση αισθητήρα."
+                   : "User report — not an automatic sensor measurement.");
+    } else if (resultCode == Lab7CheckEvidence.NO_RESPONSE) {
         logLabelWarnValue(gr ? "Αισθητήρας εγγύτητας" : "Proximity sensor",
+                gr ? "Δηλώθηκε μη απόκριση στη δοκιμή — δεν αποδεικνύεται βλάβη"
+                   : "No response reported in the test — not proof of a fault");
+    } else if (resultCode == Lab7CheckEvidence.MANUAL_FAILED) {
+        logLabelWarnValue(gr ? "Αισθητήρας εγγύτητας" : "Proximity sensor",
+                gr ? "Δηλώθηκε μη λειτουργία σε πραγματική κλήση — απαιτείται επανέλεγχος"
+                   : "User reported failure during a real call — recheck required");
+    } else if (resultCode == Lab7CheckEvidence.NOT_AVAILABLE) {
+        logLabelValue(gr ? "Αισθητήρας εγγύτητας" : "Proximity sensor",
+                gr ? "Μη διαθέσιμη μέτρηση μέσω Android — δηλώθηκε μη απόκριση, χωρίς διάγνωση"
+                   : "Android measurement unavailable — no response reported, no diagnosis");
+    } else {
+        logLabelValue(gr ? "Αισθητήρας εγγύτητας" : "Proximity sensor",
                 gr ? "ΜΗ ΟΛΟΚΛΗΡΩΜΕΝΟΣ — καμία διάγνωση βλάβης"
                    : "NOT COMPLETED — no fault diagnosis");
     }
 
     appendHtml("<br>");
-    if (resultCode == RESULT_OK && lab7RotationVerified) {
+    if (Lab7CheckEvidence.proximityVerified(resultCode) && lab7RotationVerified) {
         logOk(gr ? "Το Lab 7 ολοκληρώθηκε (περιστροφή και εγγύτητα)."
                  : "Lab 7 finished (rotation and proximity).");
     } else {

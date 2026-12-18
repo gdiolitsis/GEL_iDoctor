@@ -76,8 +76,10 @@
 
   <h1>GEL iDoctor – Privacy Policy</h1>
   <p class="subtitle">
-    Effective date: November 5, 2026
+    Last updated: December 18, 2026
   </p>
+  <p><a href="#account-deletion">Request account and data deletion</a> ·
+    <a href="#account-deletion" lang="el">Αίτημα διαγραφής λογαριασμού και δεδομένων</a></p>
 
   <section>
     <h2>1. Overview</h2>
@@ -158,7 +160,7 @@
       foreground time and session starts. We use these data to monitor
       reliability, diagnose failures and improve application performance.
       These reports are transmitted off the device and are not processed
-      only ephemerally. Version 4.9 does not offer an in-app switch to
+      only ephemerally. GEL iDoctor does not offer an in-app switch to
       disable this automatic reliability-data collection.
     </p>
     <p>
@@ -192,7 +194,7 @@
     <p>
       To delete your optional sign-in account and associated app data, open PRO account in the
       app and choose Delete account after a recent Google sign-in. You can also request
-      deletion using the developer contact below, identifying the account email.
+      deletion through the <a href="#account-deletion">account deletion section</a>, identifying the account email.
       Developer-issued gift eligibility is retained in the private hashed-email allowlist so that
       an enabled gift can be restored after signing in again with the same verified Google account.
       To request removal of this eligibility as well, contact the developer below.
@@ -218,8 +220,22 @@
       that is processed solely on the device.
     </p>
     <p>
-      Remote Assistance is not available in the version 4.9 closed-test
-      release. That release does not offer remote service sessions.
+      Optional remote diagnostic service sessions let an authorized technician
+      create an invitation and the customer join it using a QR or service code,
+      without purchasing a subscription. After the customer explicitly agrees
+      to share diagnostic logs, the application sends diagnostic log entries
+      generated during the connected session, together with their result
+      formatting, session identifiers and timestamps, to Firebase.
+      Depending on the tests performed, the logs may include hardware and
+      device details, installed application or network information and
+      identifiers entered or included in diagnostic results. The paired
+      technician can read the shared results and export a service report.
+      This feature does not stream the customer's screen or allow the
+      technician to control the customer's device. A paired session lasts
+      at most eight hours and either participant can end it earlier.
+      Session expiry stops session access, but does not itself erase stored
+      cloud records or reports already exported by the technician.
+      The retention and deletion options below apply.
     </p>
     <p>
       Further information about Firebase data processing is available in
@@ -234,8 +250,9 @@
     <h2>7. Service providers, advertising and sharing</h2>
     <p>
       Google Firebase processes the cloud data described above on our
-      behalf to provide authentication, tester-entitlement and reliability
-      services. Processing by a service provider is distinct from sharing
+      behalf to provide authentication, entitlement, reliability
+      and remote diagnostic session services. Processing by a service provider
+      is distinct from sharing
       data with independent third parties for their own purposes under
       Google Play's Data safety definitions.
     </p>
@@ -243,7 +260,9 @@
       GEL iDoctor does not sell user data or use installed-app inventory
       for advertising or advertising profiling. If you choose to export
       and share a report, the recipient and destination are selected by
-      you through the available sharing mechanisms.
+      you through the available sharing mechanisms. When you choose to join a
+      remote diagnostic session and consent to sharing, the paired technician
+      also receives the diagnostic logs described in section 6.
     </p>
   </section>
 
@@ -274,18 +293,43 @@
       applicable Firebase service retention settings and policies.
       Tester identity and entitlement records are retained as necessary
       to operate and verify tester access and to meet applicable
-      obligations. We do not promise that all cloud data is deleted
+      obligations. Remote-session metadata and diagnostic logs may remain in
+      Firebase after the session ends. Deleting a signed-in app account also
+      requests removal of the remote sessions associated with that account
+      and their diagnostic records. For sessions created without Google
+      sign-in, contact the developer to request deletion. We do not promise
+      that all cloud data is deleted
       within 90 days. Clearing local data or uninstalling the app does
       not itself delete cloud records.
     </p>
+    <h3 id="account-deletion">Request GEL iDoctor account and data deletion</h3>
     <p>
-      Users may contact the developer through the contact information on
-      the Google Play listing to request deletion of personal data
-      associated with GEL iDoctor. We may need information sufficient
-      to identify the relevant records and verify the request. Do not
-      send passwords or authentication tokens. Requests are handled
-      subject to applicable obligations and the available controls of
-      the relevant service provider.
+      If you used Google sign-in, open PRO account in GEL iDoctor, select
+      Delete account and complete the requested recent Google sign-in.
+      You can also request deletion without reinstalling or accessing the app:
+      <a href="mailto:gdiolitsis@yahoo.com?subject=GEL%20iDoctor%20account%20and%20data%20deletion">email the developer to request account and data deletion</a>
+      (gdiolitsis@yahoo.com). Identify the account email, or the feature/session
+      involved if you used the app anonymously. We may ask for sufficient
+      information to identify the records and verify your request.
+      Do not send passwords, activation/service codes, payment details or
+      authentication tokens. Requests are handled subject to applicable
+      obligations and the available controls of the relevant service provider.
+      Minimal pseudonymous eligibility and anti-fraud records described above
+      may be retained. Deleting your app account does not cancel a Google Play
+      subscription; subscriptions are managed separately in Google Play.
+    </p>
+    <p lang="el">
+      <strong>Διαγραφή λογαριασμού και προσωπικών δεδομένων GEL iDoctor:</strong>
+      Από την εφαρμογή, ανοίξτε τον λογαριασμό PRO, επιλέξτε «Διαγραφή
+      λογαριασμού» και ολοκληρώστε τη νέα σύνδεση Google. Χωρίς πρόσβαση
+      στην εφαρμογή, μπορείτε να
+      <a href="mailto:gdiolitsis@yahoo.com?subject=GEL%20iDoctor%20account%20and%20data%20deletion">στείλετε αίτημα διαγραφής στο gdiolitsis@yahoo.com</a>.
+      Αναφέρετε το email του λογαριασμού ή, για ανώνυμη χρήση, τη λειτουργία
+      ή συνεδρία που αφορά το αίτημα. Μην στείλετε κωδικούς πρόσβασης,
+      ενεργοποίησης ή συνεδρίας, στοιχεία πληρωμών ή διακριτικά
+      ταυτοποίησης. Ορισμένες ψευδωνυμοποιημένες εγγραφές ενδέχεται να
+      διατηρηθούν για αποφυγή κατάχρησης, όπως εξηγείται στην πολιτική.
+      Η διαγραφή δεν ακυρώνει τις συνδρομές Google Play.
     </p>
   </section>
 
@@ -310,7 +354,8 @@
     <h2>12. Contact</h2>
     <p>
       Privacy-related inquiries can be directed to the developer using the
-      developer contact information listed for GEL iDoctor on Google Play.
+      developer contact information listed for GEL iDoctor on Google Play or
+      by email at <a href="mailto:gdiolitsis@yahoo.com">gdiolitsis@yahoo.com</a>.
     </p>
   </section>
 

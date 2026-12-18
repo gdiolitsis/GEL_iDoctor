@@ -1,6 +1,6 @@
 package com.gel.cleaner;
 
-import android.app.Activity;
+import android.app.AlertDialog;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -12,7 +12,8 @@ import android.os.Bundle;
 import android.view.Gravity;
 import android.view.WindowManager;
 import android.widget.Button;
-import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 /**
@@ -26,6 +27,8 @@ public class RotationCheckActivity extends GELAutoActivityHook
 
     private SensorManager sensorManager;
     private Sensor accelerometer;
+    private boolean registered;
+    private TextView status;
 
     // A sudden jolt is not a sustained portrait-to-landscape posture change.
     // Prefer the gravity sensor where Android exposes it; accelerometer is a fallback.
@@ -50,14 +53,17 @@ public class RotationCheckActivity extends GELAutoActivityHook
             }
         }
 
-        FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(0xFF101010);
-
-        // ======================
-        // INFO TEXT
-        // ======================
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setBackgroundColor(0xFF101010);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setGravity(Gravity.CENTER_HORIZONTAL);
+        root.setPadding(dp(20), dp(20), dp(20), dp(20));
+        scroll.addView(root);
+        final boolean gr = AppLang.isGreek(this);
         TextView info = new TextView(this);
-        info.setText(AppLang.isGreek(this)
+        info.setText(gr
                 ? "Κράτησε τη συσκευή όρθια και μετά γύρισέ την αργά στο πλάι.\n"
                   + "Η οθόνη είναι σκόπιμα κλειδωμένη σε κατακόρυφη προβολή (portrait) και δεν θα περιστραφεί. "
                   + "Μετράμε την κίνηση από τον αισθητήρα, όχι το auto-rotate του Android. "
@@ -69,78 +75,57 @@ public class RotationCheckActivity extends GELAutoActivityHook
         info.setTextSize(18f);
         info.setTextColor(Color.WHITE);
         info.setGravity(Gravity.CENTER);
-        info.setPadding(dp(16), dp(16), dp(16), dp(16));
+        info.setPadding(0, dp(12), 0, dp(12));
+        root.addView(info);
 
-        FrameLayout.LayoutParams infoLp =
-                new FrameLayout.LayoutParams(
-                        FrameLayout.LayoutParams.MATCH_PARENT,
-                        FrameLayout.LayoutParams.WRAP_CONTENT
-                );
-        infoLp.gravity = Gravity.CENTER;
-        root.addView(info, infoLp);
+        status = new TextView(this);
+        status.setTextColor(Color.WHITE);
+        status.setTextSize(15f);
+        status.setGravity(Gravity.CENTER);
+        status.setPadding(0, dp(8), 0, dp(12));
+        root.addView(status);
 
-        // ======================
-        // END TEST BUTTON
-        // ======================
-        Button end = new com.gel.cleaner.GelButton(this);
-        end.setText(AppLang.isGreek(this) ? "ΤΕΛΟΣ ΤΕΣΤ" : "END TEST");
-        end.setAllCaps(false);
-        end.setTextColor(Color.WHITE);
-        end.setTextSize(15f);
-        end.setTypeface(null, Typeface.BOLD);
+        addButton(root, gr ? "Ο ΑΙΣΘΗΤΗΡΑΣ ΔΕΝ ΑΠΟΚΡΙΝΕΤΑΙ" : "SENSOR DOES NOT RESPOND",
+                0xFFFFD700, () -> new AlertDialog.Builder(this)
+                        .setMessage(gr ? "Καταγραφή μη απόκρισης και συνέχεια στην εγγύτητα; "
+                                + "Δεν αποδεικνύεται βλάβη αισθητήρα."
+                                : "Record no response and continue to proximity? "
+                                + "This does not prove a sensor fault.")
+                        .setPositiveButton(gr ? "ΚΑΤΑΓΡΑΦΗ" : "RECORD", (d, w) ->
+                                finishWith(registered ? Lab7CheckEvidence.NO_RESPONSE
+                                        : Lab7CheckEvidence.NOT_AVAILABLE))
+                        .setNegativeButton(gr ? "ΕΠΑΝΕΛΕΓΧΟΣ" : "RETRY", null).show());
+        // A deliberate skip remains distinct from a reported non-response.
+        addButton(root, gr ? "ΠΑΡΑΛΕΙΨΗ — ΣΥΝΕΧΕΙΑ ΜΕ ΕΓΓΥΤΗΤΑ"
+                : "SKIP — CONTINUE WITH PROXIMITY", 0xFFFFD700,
+                () -> finishWith(RESULT_FIRST_USER));
+        addButton(root, gr ? "ΤΕΛΟΣ ΤΕΣΤ" : "END TEST", 0xFFE60000,
+                () -> finishWith(RESULT_CANCELED));
+        setContentView(scroll);
+    }
 
-        GradientDrawable redBtn = new GradientDrawable();
-        redBtn.setColor(0xFFE60000);
-        redBtn.setCornerRadius(dp(14));
-        redBtn.setStroke(dp(3), 0xFFFFD700);
-        end.setBackground(redBtn);
+    private void addButton(LinearLayout root, String text, int color, Runnable action) {
+        Button b = new GelButton(this);
+        b.setText(text);
+        b.setAllCaps(false);
+        b.setTextColor(color == 0xFFE60000 ? Color.WHITE : Color.BLACK);
+        b.setTextSize(15f);
+        b.setTypeface(null, Typeface.BOLD);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(color);
+        bg.setCornerRadius(dp(14));
+        bg.setStroke(dp(3), 0xFFFFD700);
+        b.setBackground(bg);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.bottomMargin = dp(8);
+        root.addView(b, lp);
+        b.setOnClickListener(v -> action.run());
+    }
 
-        FrameLayout.LayoutParams endLp =
-                new FrameLayout.LayoutParams(
-                        FrameLayout.LayoutParams.MATCH_PARENT,
-                        dp(56)
-                );
-        endLp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-        endLp.leftMargin = dp(24);
-        endLp.rightMargin = dp(24);
-        endLp.bottomMargin = dp(24);
-        end.setLayoutParams(endLp);
-
-        end.setOnClickListener(v -> {
-            setResult(RESULT_CANCELED);
-            finish();
-        });
-
-        root.addView(end);
-
-        // Keep the proximity sensor test accessible even when rotation
-        // evidence cannot be collected; this is NOT a rotation success.
-        Button proximityOnly = new com.gel.cleaner.GelButton(this);
-        proximityOnly.setText(AppLang.isGreek(this)
-                ? "ΣΥΝΕΧΕΙΑ ΜΕ ΕΓΓΥΤΗΤΑ" : "CONTINUE WITH PROXIMITY");
-        proximityOnly.setAllCaps(false);
-        proximityOnly.setTextColor(Color.BLACK);
-        proximityOnly.setTextSize(15f);
-        proximityOnly.setTypeface(null, Typeface.BOLD);
-        GradientDrawable greenBtn = new GradientDrawable();
-        greenBtn.setColor(0xFF39FF14);
-        greenBtn.setCornerRadius(dp(14));
-        greenBtn.setStroke(dp(3), 0xFFFFD700);
-        proximityOnly.setBackground(greenBtn);
-        FrameLayout.LayoutParams proximityLp = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT);
-        proximityLp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-        proximityLp.leftMargin = dp(24);
-        proximityLp.rightMargin = dp(24);
-        proximityLp.bottomMargin = dp(96);
-        proximityOnly.setLayoutParams(proximityLp);
-        proximityOnly.setOnClickListener(v -> {
-            setResult(RESULT_FIRST_USER);
-            finish();
-        });
-        root.addView(proximityOnly);
-        setContentView(root);
+    private void finishWith(int result) {
+        if (isFinishing()) return;
+        setResult(result);
+        finish();
     }
 
     @Override
@@ -149,17 +134,24 @@ public class RotationCheckActivity extends GELAutoActivityHook
         portraitConfirmed = false;
         portraitSamples = 0;
         landscapeSamples = 0;
+        registered = false;
         if (sensorManager != null && accelerometer != null) {
-            sensorManager.registerListener(
-                    this,
-                    accelerometer,
-                    SensorManager.SENSOR_DELAY_UI
-            );
+            try {
+                registered = sensorManager.registerListener(
+                        this, accelerometer, SensorManager.SENSOR_DELAY_UI);
+            } catch (RuntimeException unavailable) {
+                registered = false;
+            }
         }
+        status.setText(registered
+                ? (AppLang.isGreek(this) ? "Αναμονή αλλαγής στάσης…" : "Waiting for posture change…")
+                : (AppLang.isGreek(this) ? "Δεν είναι διαθέσιμη αυτόματη μέτρηση μέσω Android."
+                                         : "Automatic Android measurement is unavailable."));
     }
 
     @Override
     protected void onPause() {
+        registered = false;
         super.onPause();
         if (sensorManager != null) {
             sensorManager.unregisterListener(this);
@@ -168,7 +160,7 @@ public class RotationCheckActivity extends GELAutoActivityHook
 
     @Override
     public void onSensorChanged(SensorEvent event) {
-        if (event == null || event.values.length < 3
+        if (!registered || event == null || event.values == null || event.values.length < 3
                 || event.sensor != accelerometer || isFinishing()) return;
         float x = event.values[0];
         float y = event.values[1];
@@ -191,8 +183,7 @@ public class RotationCheckActivity extends GELAutoActivityHook
         }
         landscapeSamples = landscape ? landscapeSamples + 1 : 0;
         if (landscapeSamples >= STABLE_SAMPLES) {
-            setResult(RESULT_OK);
-            finish();
+            finishWith(RESULT_OK);
         }
     }
 

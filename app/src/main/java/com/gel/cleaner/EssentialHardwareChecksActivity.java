@@ -54,6 +54,7 @@ public final class EssentialHardwareChecksActivity extends GELAutoActivityHook
     public static final String VERIFIED = "VERIFIED";
     public static final String USER_CONFIRMED = "USER_CONFIRMED";
     public static final String USER_FAILED = "USER_FAILED";
+    public static final String USER_NO_RESPONSE = "USER_NO_RESPONSE";
     public static final String NOT_VERIFIED = "NOT_VERIFIED";
     public static final String NOT_TESTED = "NOT_TESTED";
     public static final String UNSUPPORTED = "UNSUPPORTED";
@@ -74,6 +75,7 @@ public final class EssentialHardwareChecksActivity extends GELAutoActivityHook
     private LocationListener gpsListener;
     private NfcAdapter nfcAdapter;
     private long gpsStartNs;
+    private boolean nfcAttempted;
     private long sensorTrialElapsedMs = -1L;
     private long gpsTrialElapsedMs = -1L;
     private long volumeTrialElapsedMs = -1L;
@@ -142,6 +144,8 @@ public final class EssentialHardwareChecksActivity extends GELAutoActivityHook
                         : "NFC — requires an external NFC tag");
         addState(body, EXTRA_NFC, "NFC");
         action(body, greek ? "ΕΝΑΡΞΗ NFC" : "SCAN NFC TAG", () -> startNfc(), false);
+        action(body, greek ? "ΤΟ NFC ΔΕΝ ΑΠΟΚΡΙΝΕΤΑΙ" : "NFC DOES NOT RESPOND",
+                this::reportNfcNoResponse, false);
 
         addGroup(body, greek ? "Φυσικά πλήκτρα" : "Physical buttons");
         label(body, greek
@@ -322,6 +326,7 @@ public final class EssentialHardwareChecksActivity extends GELAutoActivityHook
 
     private void startNfc() {
         stopNfc();
+        nfcAttempted = false;
         nfcAdapter = NfcAdapter.getDefaultAdapter(this);
         if (nfcAdapter == null) { set(EXTRA_NFC, UNSUPPORTED); return; }
         if (!nfcAdapter.isEnabled()) { set(EXTRA_NFC, DISABLED); return; }
@@ -338,12 +343,35 @@ public final class EssentialHardwareChecksActivity extends GELAutoActivityHook
                 set(EXTRA_NFC, VERIFIED);
                 stopNfc();
             }), flags, null);
+            nfcAttempted = true;
             nfcTimeout = () -> stopNfc();
             handler.postDelayed(nfcTimeout, NFC_TIME_MS);
         } catch (RuntimeException unavailable) {
             stopNfc();
             set(EXTRA_NFC, NOT_VERIFIED);
         }
+    }
+
+    private void reportNfcNoResponse() {
+        if (!nfcAttempted || !NOT_VERIFIED.equals(values.get(EXTRA_NFC))) {
+            new AlertDialog.Builder(this).setMessage(greek
+                    ? "Εκτέλεσε πρώτα έλεγχο με ενεργό NFC και λειτουργική ετικέτα."
+                    : "Run a test with NFC enabled and a working tag first.")
+                    .setPositiveButton("OK", null).show();
+            return;
+        }
+        new AlertDialog.Builder(this).setMessage(greek
+                ? "Δοκίμασες ξανά με γνωστή λειτουργική ετικέτα NFC χωρίς απόκριση; "
+                  + "Η δήλωση καταγράφεται, αλλά δεν αποδεικνύει βλάβη ούτε βαθμολογείται."
+                : "Did you retry with a known working NFC tag without a response? "
+                  + "This is recorded but not graded and does not prove a fault.")
+                .setPositiveButton(greek ? "ΚΑΤΑΓΡΑΦΗ" : "RECORD", (d, w) -> {
+                    if (NOT_VERIFIED.equals(values.get(EXTRA_NFC))) {
+                        stopNfc();
+                        set(EXTRA_NFC, USER_NO_RESPONSE);
+                    }
+                })
+                .setNegativeButton(greek ? "ΕΠΑΝΕΛΕΓΧΟΣ" : "RETRY", null).show();
     }
 
     private void stopNfc() {
@@ -500,6 +528,7 @@ public final class EssentialHardwareChecksActivity extends GELAutoActivityHook
         switch (status) {
             case VERIFIED: word = greek ? "ΕΠΑΛΗΘΕΥΤΗΚΕ" : "VERIFIED"; break;
             case USER_CONFIRMED: word = greek ? "ΕΠΙΒΕΒΑΙΩΣΗ ΧΡΗΣΤΗ" : "USER CONFIRMED"; break;
+            case USER_NO_RESPONSE: word = greek ? "ΔΗΛΩΘΗΚΕ ΜΗ ΑΠΟΚΡΙΣΗ" : "NO RESPONSE REPORTED"; break;
             case USER_FAILED: word = greek ? "ΔΗΛΩΘΗΚΕ ΔΥΣΛΕΙΤΟΥΡΓΙΑ" : "USER REPORTED FAILURE"; break;
             case UNSUPPORTED: word = greek ? "ΔΕΝ ΥΠΟΣΤΗΡΙΖΕΤΑΙ" : "NOT SUPPORTED"; break;
             case DISABLED: word = greek ? "ΑΠΕΝΕΡΓΟΠΟΙΗΜΕΝΟ" : "DISABLED"; break;
@@ -511,6 +540,7 @@ public final class EssentialHardwareChecksActivity extends GELAutoActivityHook
             word += String.format(Locale.US, " (±%.0f m)", gpsAccuracy);
         text.setText(word);
         text.setTextColor(USER_FAILED.equals(status) ? 0xFFFF4444
+                : USER_NO_RESPONSE.equals(status) ? 0xFFFFD700
                 : (VERIFIED.equals(status) || USER_CONFIRMED.equals(status))
                         ? 0xFF39FF14 : Color.WHITE);
     }

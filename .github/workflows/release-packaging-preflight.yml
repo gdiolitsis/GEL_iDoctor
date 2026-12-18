@@ -1,0 +1,69 @@
+name: Public release packaging and native 16 KB preflight
+
+on:
+  pull_request:
+    paths:
+      - 'app/**'
+      - 'gradle/**'
+      - 'gradle.properties'
+      - 'build.gradle'
+      - 'settings.gradle'
+      - 'gradlew'
+      - 'tools/webrtc/**'
+      - 'scripts/check_release_native_alignment.py'
+      - '.github/workflows/release-packaging-preflight.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-packaging-preflight-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-release-packaging:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+      - name: Install Android SDK
+        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
+      - name: Download pinned WebRTC native dependency
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/webrtc/fetch_promoted_webrtc.sh --production-only
+      - name: Build exact-source optimized release APK and AAB (unsigned)
+        timeout-minutes: 30
+        run: ./gradlew :app:assembleRelease :app:bundleRelease --no-daemon --console=plain
+      - name: Check packaged native ELF alignment and APK zip alignment
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/gel-release-preflight"
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          aab=app/build/outputs/bundle/release/app-release.aab
+          test -s "$apk"
+          test -s "$aab"
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          python3 scripts/check_release_native_alignment.py "$apk" "$aab" | tee "$RUNNER_TEMP/gel-release-preflight/native-16kb.txt"
+          "$tools/zipalign" -c -P 16 4 "$apk"
+          "$tools/aapt2" dump badging "$apk" > "$RUNNER_TEMP/gel-release-preflight/apk-badging.txt"
+          grep -F "package: name='com.gel.iDoctor'" "$RUNNER_TEMP/gel-release-preflight/apk-badging.txt"
+          sha256sum "$apk" "$aab" > "$RUNNER_TEMP/gel-release-preflight/sha256sums.txt"
+          git rev-parse HEAD > "$RUNNER_TEMP/gel-release-preflight/source-commit.txt"
+      - name: Preserve verification logs only (no signing or Play upload)
+        uses: actions/upload-artifact@v6
+        with:
+          name: release-packaging-preflight-evidence
+          path: ${{ runner.temp }}/gel-release-preflight/
+          if-no-files-found: error
+          retention-days: 30
