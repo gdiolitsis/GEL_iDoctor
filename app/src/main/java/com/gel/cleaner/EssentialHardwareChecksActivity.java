@@ -144,6 +144,8 @@ public final class EssentialHardwareChecksActivity extends GELAutoActivityHook
                         : "NFC — requires an external NFC tag");
         addState(body, EXTRA_NFC, "NFC");
         action(body, greek ? "ΕΝΑΡΞΗ NFC" : "SCAN NFC TAG", () -> startNfc(), false);
+        action(body, greek ? "ΤΟ NFC ΔΕΝ ΑΠΟΚΡΙΝΕΤΑΙ" : "NFC DOES NOT RESPOND",
+                this::reportNfcNoResponse, false);
 
         addGroup(body, greek ? "Φυσικά πλήκτρα" : "Physical buttons");
         label(body, greek
