@@ -73,12 +73,12 @@ public class TouchGridTestActivity extends GELAutoActivityHook {
         endBackground.setStroke(dp(2), 0xFFFFD700);
         endButton.setBackground(endBackground);
 
-        FrameLayout.LayoutParams lp =
-                new FrameLayout.LayoutParams(
-                        FrameLayout.LayoutParams.WRAP_CONTENT,
-                        FrameLayout.LayoutParams.WRAP_CONTENT
+        LinearLayout.LayoutParams lp =
+                new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
                 );
-        lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+        lp.gravity = Gravity.CENTER_HORIZONTAL;
         lp.bottomMargin = dp(20);
         endButton.setLayoutParams(lp);
 
