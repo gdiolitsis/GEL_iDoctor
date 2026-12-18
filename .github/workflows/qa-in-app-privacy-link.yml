@@ -1,0 +1,35 @@
+name: In-app privacy policy link QA
+on:
+  pull_request:
+    paths:
+      - 'app/src/main/java/com/gel/cleaner/MainActivity.java'
+      - 'app/src/main/java/com/gel/cleaner/GelPrivacyPolicyLink.java'
+      - 'app/src/test/java/com/gel/cleaner/GelPrivacyPolicyLinkTest.java'
+      - '.github/workflows/qa-in-app-privacy-link.yml'
+permissions:
+  contents: read
+jobs:
+  privacy-link:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+      - name: Install Android SDK
+        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+      - name: Fetch promoted native dependency
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/webrtc/fetch_promoted_webrtc.sh --production-only
+      - name: Ensure public menu entry and compile/test link
+        run: |
+          grep -F 'menu.add(0, 1005, 4, AppLang.isGreek(this) ? "Πολιτική απορρήτου" : "Privacy policy")' app/src/main/java/com/gel/cleaner/MainActivity.java
+          grep -F 'GelPrivacyPolicyLink.open(this);' app/src/main/java/com/gel/cleaner/MainActivity.java
+          ./gradlew :app:testDebugUnitTest --tests com.gel.cleaner.GelPrivacyPolicyLinkTest --no-daemon --console=plain
