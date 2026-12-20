@@ -1,0 +1,124 @@
+name: Clean old temporary Actions runs
+on:
+  schedule:
+    - cron: '17 3 * * 0'
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: 'Actually delete eligible runs (unchecked = preview)'
+        type: boolean
+        default: false
+permissions:
+  actions: write
+  contents: read
+concurrency:
+  group: actions-maintenance
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      APPLY: ${{ github.event_name == 'schedule' || inputs.apply }}
+    steps:
+      - name: Review and remove expired temporary runs
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import datetime as dt, json, os, re, subprocess
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
+              raise SystemExit("Unexpected repository")
+          root = f"repos/{repo}"
+          apply = os.environ.get("APPLY", "").lower() == "true"
+          cutoff = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=3)
+
+          def api(path, *args):
+              result = subprocess.run(["gh", "api", root + path, *args],
+                                      check=True, capture_output=True, text=True, timeout=60)
+              return json.loads(result.stdout) if result.stdout else None
+
+          def pages(path, key=None):
+              result = api(path, "--paginate", "--slurp")
+              if not isinstance(result, list):
+                  raise RuntimeError("Pagination not verified")
+              for page in result:
+                  items = page if key is None else page[key]
+                  if not isinstance(items, list):
+                      raise RuntimeError("Unexpected pagination result")
+                  yield from items
+
+          def old_completed(run):
+              try:
+                  return (run["status"] == "completed" and
+                          dt.datetime.fromisoformat(run["updated_at"].replace("Z", "+00:00")) < cutoff and
+                          dt.datetime.fromisoformat(run["created_at"].replace("Z", "+00:00")) < cutoff)
+              except (KeyError, TypeError, ValueError):
+                  return False
+
+          # Release assets live outside Actions, but conservatively also retain
+          # tag/release runs, likely distribution pipelines, explicitly pinned
+          # names and the most recent successful run of each workflow.
+          releases = list(pages("/releases?per_page=100"))
+          tags = {tag["name"] for tag in pages("/tags?per_page=100")}
+          tags.update(item["tag_name"] for item in releases)
+          sensitive = re.compile(r"release|production|official|distribution|publish|deploy|play.store|keep|retain|protected", re.I)
+
+          def protected(run):
+              return (run.get("event") == "release" or run.get("head_branch") in tags or
+                      not run.get("head_branch") or
+                      any(sensitive.search(str(run.get(field, ""))) for field in
+                          ("name", "path", "display_title", "head_branch")))
+
+          runs = list(pages("/actions/runs?per_page=100", "workflow_runs"))
+          latest = {}
+          for run in runs:
+              if run.get("status") == "completed" and run.get("conclusion") == "success":
+                  workflow = run.get("workflow_id")
+                  previous = latest.get(workflow)
+                  if previous is None or run["created_at"] > previous["created_at"]:
+                      latest[workflow] = run
+          keep = {run["id"] for run in latest.values()}
+          candidates = [run for run in runs if old_completed(run)
+                        and run.get("id") not in keep and not protected(run)]
+          candidates.sort(key=lambda run: run["created_at"])
+          deleted = skipped = errors = eligible = 0
+          # Limit each pass to avoid a runaway maintenance bill or rate limit.
+          # The oldest remaining candidates are reconsidered next week.
+          for candidate in candidates[:500]:
+              run_id = candidate["id"]
+              if not isinstance(run_id, int) or run_id <= 0:
+                  skipped += 1
+                  continue
+              try:
+                  current = api(f"/actions/runs/{run_id}")
+                  if (current.get("id") != run_id or not old_completed(current)
+                      or protected(current) or current.get("updated_at") != candidate.get("updated_at")):
+                      skipped += 1
+                      continue
+                  artifacts = list(pages(f"/actions/runs/{run_id}/artifacts?per_page=100", "artifacts"))
+                  if any(not isinstance(a.get("name"), str) or sensitive.search(a["name"]) for a in artifacts):
+                      skipped += 1
+                      continue
+                  eligible += 1
+                  print(f"{'DELETE' if apply else 'PREVIEW'} run {run_id}")
+                  if apply:
+                      api(f"/actions/runs/{run_id}", "--method", "DELETE")
+                      deleted += 1
+              except (subprocess.SubprocessError, ValueError, KeyError, TypeError):
+                  errors += 1
+                  print(f"Skipped run {run_id}: GitHub state or deletion not confirmed")
+                  if errors >= 3:
+                      break
+          summary = (f"Mode: {'delete' if apply else 'preview'}; found {len(runs)} runs; "
+                     f"candidate count {len(candidates)}; eligible checked {eligible}; "
+                     f"deleted {deleted}; protected/changed {skipped}; errors {errors}.")
+          print(summary)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+              print(summary, file=out)
+          if errors:
+              raise SystemExit(1)
+          PY
