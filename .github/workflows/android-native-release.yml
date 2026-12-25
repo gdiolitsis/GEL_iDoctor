@@ -1,12 +1,7 @@
 name: v55 Release Candidate — APK + AAB + Crashlytics Symbols
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'app/**'
-      - 'tools/ci/verify_release_manifest.py'
-      - '.github/workflows/android-native-release.yml'
+  # Historical v5.5 workflow: manual only; current release is built separately.
   workflow_dispatch:
     inputs:
       upgrade_artifact_id:
