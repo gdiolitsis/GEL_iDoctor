@@ -111,17 +111,6 @@ contactItem.setIcon(R.drawable.ic_contact_gel);
 contactItem.setContentDescription(contactLabel);
 contactItem.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
 
-    // Closed Test / trusted tester entitlement.
-    menu.add(
-            0,
-            1003,
-            2,
-            AppLang.isGreek(this)
-                    ? "Tester PRO"
-                    : "Tester PRO"
-    ).setShowAsAction(
-            MenuItem.SHOW_AS_ACTION_NEVER
-    );
     menu.add(0, 1004, 3, AppLang.isGreek(this) ? "Λογαριασμός PRO" : "PRO account")
             .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
     menu.add(0, 1005, 4, AppLang.isGreek(this) ? "Πολιτική απορρήτου" : "Privacy policy")
@@ -147,10 +136,6 @@ if (item.getItemId() == 1002) {
     }
     if (item.getItemId() == 1004) {
         startActivity(new Intent(this, GelProAccountActivity.class));
-        return true;
-    }
-    if (item.getItemId() == 1003) {
-        GelProEntitlement.showActivationDialog(this);
         return true;
     }
     return super.onOptionsItemSelected(item);

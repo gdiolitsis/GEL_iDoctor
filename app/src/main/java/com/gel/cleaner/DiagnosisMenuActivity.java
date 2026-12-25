@@ -98,7 +98,10 @@ public class DiagnosisMenuActivity extends GELAutoActivityHook
 
             View manualBtn = makeBlockButton(
                     getString(R.string.manual_tests_title),
-                    getString(R.string.manual_tests_desc)
+                    getString(R.string.manual_tests_desc),
+                    R.drawable.gel_btn_service_manual_selector,
+                    0xFF000000,
+                    0xFF202020
             );
 
             manualBtn.setOnClickListener(v ->
@@ -198,7 +201,10 @@ public class DiagnosisMenuActivity extends GELAutoActivityHook
 
         View reportBtn = makeBlockButton(
                 getString(R.string.export_report_title),
-                getString(R.string.export_report_desc)
+                getString(R.string.export_report_desc),
+                R.drawable.gel_btn_service_report_selector,
+                0xFFFFFFFF,
+                0xFFFFFFFF
         );
 
         reportBtn.setOnClickListener(v ->
@@ -284,6 +290,12 @@ public class DiagnosisMenuActivity extends GELAutoActivityHook
     }
 
     private View makeBlockButton(String title, String subtitle) {
+        return makeBlockButton(title, subtitle, R.drawable.gel_btn_outline_selector,
+                0xFFFFFFFF, 0xFFAAAAAA);
+    }
+
+    private View makeBlockButton(String title, String subtitle, int backdrop,
+                                 int titleColor, int subtitleColor) {
 
         LinearLayout card = new LinearLayout(this);
 
@@ -312,9 +324,7 @@ public class DiagnosisMenuActivity extends GELAutoActivityHook
 
         card.setLayoutParams(lp);
 
-        card.setBackgroundResource(
-                R.drawable.gel_btn_outline_selector
-        );
+        card.setBackgroundResource(backdrop);
 
         card.setClickable(true);
         card.setFocusable(true);
@@ -323,7 +333,7 @@ public class DiagnosisMenuActivity extends GELAutoActivityHook
 
         t.setText(title);
         t.setTextSize(sp(16f));
-        t.setTextColor(0xFFFFFFFF);
+        t.setTextColor(titleColor);
         t.setGravity(Gravity.CENTER_HORIZONTAL);
         t.setPadding(
                 0,
@@ -338,7 +348,7 @@ public class DiagnosisMenuActivity extends GELAutoActivityHook
 
         s.setText(subtitle);
         s.setTextSize(sp(13f));
-        s.setTextColor(0xFFAAAAAA);
+        s.setTextColor(subtitleColor);
         s.setGravity(Gravity.CENTER_HORIZONTAL);
 
         card.addView(s);
