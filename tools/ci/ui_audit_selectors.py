@@ -221,3 +221,35 @@ def apple_home_mode(root):
     if matching(r"^(RETURN TO APPLE MODE|ΕΠΙΣΤΡΟΦΗ ΣΕ APPLE)$", toggle.get("text", ""), re.I):
         return "android"
     return None
+
+
+
+def collect_apple_lab_inventory(entry, dump, swipe, evidence=lambda _root: None):
+    """Accumulate real visible headings from entry and BOTH scroll directions.
+
+    Capture before every swipe, including the already verified entry viewport.
+    A later gesture may move a nested pane unexpectedly. Do not lose earlier
+    actual observations or stop merely because six numbers were seen.
+    """
+    seen = set()
+    def observe(root):
+        numbers = apple_lab_numbers(root)
+        if numbers - seen:
+            evidence(root)
+        seen.update(numbers)
+    if entry is not None:
+        observe(entry)
+    root = dump()
+    observe(root)
+    for up, budget in ((False, 16), (True, 20)):
+        for _ in range(budget):
+            before = ET.tostring(root)
+            if not swipe(root, up):
+                break
+            root = dump()
+            observe(root)
+            if ET.tostring(root) == before:
+                break
+        else:
+            raise AssertionError("Apple lab inventory scroll did not settle")
+    return seen
