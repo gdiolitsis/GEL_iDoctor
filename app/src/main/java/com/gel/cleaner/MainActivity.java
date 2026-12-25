@@ -908,15 +908,27 @@ private void showWidgetOfferDialog() {
 
     final boolean gr = AppLang.isGreek(this);
 
+    LinearLayout card = new LinearLayout(this);
+    card.setOrientation(LinearLayout.VERTICAL);
+    card.setPadding(dp(14), dp(12), dp(14), dp(12));
+
+    // Allocate the action footer before the description. Small/large-font
+    // screens can scroll the offer but must always reach Add and Later.
+    ScrollView offerScroll = new ScrollView(this);
+    offerScroll.setFillViewport(false);
+    offerScroll.setVerticalScrollBarEnabled(true);
     LinearLayout box = new LinearLayout(this);
     box.setOrientation(LinearLayout.VERTICAL);
-    box.setPadding(dp(20), dp(18), dp(20), dp(18));
+    offerScroll.addView(box, new android.widget.FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    card.addView(offerScroll, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
     GradientDrawable bg = new GradientDrawable();
     bg.setColor(0xFF080808);
     bg.setCornerRadius(dp(18));
     bg.setStroke(dp(3), 0xFFFFD700);
-    box.setBackground(bg);
+    card.setBackground(bg);
 
     TextView title = new TextView(this);
     title.setText("GEL DEVICE MONITOR WIDGET");
@@ -992,16 +1004,18 @@ private void showWidgetOfferDialog() {
     LinearLayout.LayoutParams buttonLp =
             new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
-                    dp(152)
+                    ViewGroup.LayoutParams.WRAP_CONTENT
             );
     buttonLp.setMargins(0, dp(7), 0, 0);
 
-    box.addView(add, buttonLp);
-    box.addView(later, new LinearLayout.LayoutParams(buttonLp));
+    add.setMinHeight(dp(56));
+    later.setMinHeight(dp(56));
+    card.addView(add, buttonLp);
+    card.addView(later, new LinearLayout.LayoutParams(buttonLp));
 
     AlertDialog dialog =
             new AlertDialog.Builder(this)
-                    .setView(box)
+                    .setView(card)
                     .setCancelable(true)
                     .create();
 
@@ -1040,7 +1054,7 @@ private void showWidgetOfferDialog() {
         );
         dialog.getWindow().setLayout(
                 (int) (getResources().getDisplayMetrics().widthPixels * 0.94f),
-                ViewGroup.LayoutParams.WRAP_CONTENT
+                (int) (getResources().getDisplayMetrics().heightPixels * 0.88f)
         );
     }
 }

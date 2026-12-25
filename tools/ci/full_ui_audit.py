@@ -5,7 +5,7 @@ import xml.etree.ElementTree as ET
 from ui_audit_selectors import (MANUAL_ENTRY, matching as search, is_visible as visible,
                                 find_visible, scroll_gesture, manual_section_pattern,
                                 incomplete_lab_names, find_accessible_action, SAFE_ACCOUNT_ACTIONS,
-                                has_welcome_dialog)
+                                has_welcome_dialog, dismiss_scoped_intro)
 
 PKG = "com.gel.iDoctor"
 out = pathlib.Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True)
@@ -92,36 +92,27 @@ def dismiss_intro():
         denied = next((n for n in nodes if n.get("resource-id","").endswith("/permission_deny_button")),None)
         if denied is not None:
             tap(denied); stable=0; continue
+        evidence = []
+        handled = dismiss_scoped_intro(t, tree, tap,
+                lambda: adb("shell","input","keyevent","4"),
+                lambda root: swipe(snapshot=root), lambda label: evidence.append(save(label)))
+        if handled is not None:
+            modal, clicked = handled
+            if modal == "welcome" and clicked:
+                welcome_ok_observed = True
+                record("welcome-ok","CLICKED_AND_DISMISSED",folder=evidence[-1])
+            elif modal == "widget-offer":
+                record("widget-offer","LATER_CLICKED_AND_DISMISSED" if clicked
+                       else "LEGACY_CLIPPED_CANCELLED_NOT_VERIFIED", folder=evidence[-1])
+            stable=0; continue
         later = next((n for n in nodes if search(r"^(Not now|Όχι τώρα|Later|Αργότερα)$",n.get("text",""),re.I)),None)
         if later is not None:
             tap(later); stable=0; continue
         android = next((n for n in nodes if search(r"MY ANDROID DEVICE|Η ANDROID ΣΥΣΚΕΥΗ ΜΟΥ",n.get("text",""),re.I)),None)
         if android is not None:
             tap(android); stable=0; continue
-        welcome = any(search(r"^(WELCOME|ΚΑΛΩΣ ΗΡΘΑΤΕ)$",n.get("text",""),re.I) for n in nodes)
-        if welcome:
-            for node in nodes:
-                if node.get("checkable")=="true" and node.get("checked")=="false" and search(r"Do not show again|Να μην εμφανιστεί ξανά|Mute voice|Σίγαση",node.get("text",""),re.I):
-                    tap(node)
-            ok = next((n for n in nodes if n.get("text","").upper()=="OK" and visible(n)),None)
-            if ok is not None:
-                evidence=save("welcome-ok-visible")
-                tap(ok)
-                time.sleep(1)
-                if has_welcome_dialog(tree()):
-                    record("welcome-ok","CLICK_DID_NOT_DISMISS",
-                           folder=save("welcome-still-visible-after-tap"))
-                    adb("shell","input","keyevent","4")
-                else:
-                    welcome_ok_observed=True
-                    record("welcome-ok","CLICKED_AND_DISMISSED",folder=evidence)
-            else:
-                evidence=save("welcome-actions-unreachable")
-                record("welcome-ok","UNREACHABLE",folder=evidence)
-                adb("shell","input","keyevent","4")
-            stable=0; continue
         # Wait for delayed first-run permission dialogs before declaring home ready.
-        if any(n.get("resource-id","").endswith(("/btnLangEN","/btnLangGR","/scrollRoot")) or "Manual Labs" in n.get("text","") for n in nodes):
+        if any(n.get("resource-id","").endswith(("/btnLangEN","/btnLangGR","/scrollRoot")) or search(r"Manual Labs|Εργαστήρια",n.get("text",""),re.I) for n in nodes):
             stable += 1
             if stable >= 2: return
         else: stable=0
@@ -291,6 +282,7 @@ finally:
     print("QA_ACCESSIBLE_SETTINGS_VERIFIED="+str(settings_accessible),flush=True)
     if crashed: sys.exit(2)
     if incomplete: sys.exit(3)
+    if any(x["status"] == "LEGACY_CLIPPED_CANCELLED_NOT_VERIFIED" for x in results): sys.exit(6)
     if os.environ.get("AUDIT_REQUIRE_WELCOME_OK") == "1" and not welcome_ok_observed:
         sys.exit(4)
     if os.environ.get("AUDIT_REQUIRE_ACCESSIBLE_SETTINGS") == "1" and not settings_accessible:

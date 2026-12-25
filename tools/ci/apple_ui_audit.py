@@ -11,7 +11,8 @@ import subprocess
 import sys
 import time
 import xml.etree.ElementTree as ET
-from ui_audit_selectors import find_visible, is_visible, scroll_gesture
+from ui_audit_selectors import (find_visible, is_visible, scroll_gesture, matching,
+                                dismiss_scoped_intro, apple_lab_numbers)
 
 PKG = "com.gel.iDoctor"
 OUT = pathlib.Path(sys.argv[1]) / "apple"
@@ -39,7 +40,7 @@ def by_id(suffix):
     return lambda n: n.get("resource-id", "").endswith("/" + suffix)
 
 def by_text(expr):
-    return lambda n: bool(re.search(expr, n.get("text", ""), re.I))
+    return lambda n: bool(matching(expr, n.get("text", ""), re.I))
 
 def find(predicate, pages=0):
     previous = None
@@ -86,11 +87,40 @@ def check(label, fn):
     finally:
         (OUT/"coverage.json").write_text(json.dumps(checks, ensure_ascii=False, indent=2))
 
+def swipe_page(root, up=True):
+    coords = scroll_gesture(root, up)
+    if coords is None:
+        return False
+    adb("shell", "input", "swipe", *(str(v) for v in coords), "280")
+    time.sleep(.4)
+    return True
+
+
+def dismiss_apple_intro():
+    # Keep the platform chooser untouched: Apple entry owns that decision.
+    stable = 0
+    for _ in range(12):
+        handled = dismiss_scoped_intro(dump(), dump, tap,
+                lambda: adb("shell", "input", "keyevent", "4"),
+                swipe_page, screenshot)
+        if handled is not None:
+            if handled == ("widget-offer", False):
+                raise AssertionError("Widget offer Later clipped; cancelled, not verified")
+            stable = 0
+        else:
+            stable += 1
+            if stable >= 2:
+                return
+        time.sleep(1)
+    raise AssertionError("Apple onboarding did not settle")
+
+
 def start_home():
     adb("shell", "svc", "wifi", "enable")
     adb("shell", "am", "force-stop", PKG)
     adb("shell", "am", "start", "-W", "-n", PKG + "/com.gel.cleaner.MainActivity")
     time.sleep(1.2)
+    dismiss_apple_intro()
 
 def enter_apple():
     start_home()
@@ -104,6 +134,7 @@ def enter_apple():
         choice = must(by_text(r"OTHER APPLE DEVICE|ΑΛΛΗ ΣΥΣΚΕΥΗ APPLE"),
                       "No Apple mode switch / onboarding option", 2)
         tap(choice)
+    dismiss_apple_intro()
     must(by_id("btnAppleDeviceDeclaration"),
          "Apple declaration is unreachable after switching platform", 10)
     return "Apple mode entered"
@@ -152,19 +183,61 @@ def labs():
     must(by_text(r"^LAB\s*1\s*-"), "LAB 1 control missing after opening Apple Labs", 3)
     return "Apple Labs Activity and LAB 1 visible"
 
-def verify_eight_buttons():
-    for i in range(1, 9):
-        must(by_text(r"^LAB\s*"+str(i)+r"\s*-"),
-             "Missing iPhone LAB "+str(i), 14)
-    return "All eight lab entries visible through scrolling"
+def scroll_to_top():
+    # Start at top even if the import guide or prior inspection scrolled the list.
+    previous = None
+    for _ in range(16):
+        root = dump()
+        state = ET.tostring(root)
+        if state == previous or not swipe_page(root, False):
+            break
+        previous = state
+    else:
+        raise AssertionError("Apple lab list did not reach top")
+
+def verify_six_buttons():
+    scroll_to_top()
+    seen = set()
+    previous = None
+    for _ in range(20):
+        root = dump()
+        seen.update(apple_lab_numbers(root))
+        state = ET.tostring(root)
+        if state == previous or not swipe_page(root):
+            break
+        previous = state
+    else:
+        raise AssertionError("Apple lab inventory did not reach bottom")
+    if seen != set(range(1,7)):
+        raise AssertionError("Expected exactly LAB 1–6, observed " + str(sorted(seen)))
+    return "Exact six-lab inventory verified through scrolling"
+
+
+def relocated_troubleshooting():
+    pick("iPhone 17")
+    tap(must(by_id("btnAppleTroubleshooting"), "Relocated Apple guidance entry missing", 10))
+    must(by_text(r"^(Apple documentation|Βιβλιογραφία Apple).*iPhone 17$"),
+         "Selected iPhone 17 guidance menu missing", 5)
+    must(by_text(r"^1[.] (Full official Apple manual|Γενικό επίσημο εγχειρίδιο Apple)"),
+         "Official manual option missing", 5)
+    screenshot("relocated-apple-manual-menu")
+    tap(must(by_text(r"^2[.] (Official troubleshooting|Επίσημο troubleshooting)"),
+             "Symptom guidance option missing", 5))
+    must(by_text(r"^(What happened to your iPhone 17|Τι παρουσίασε το iPhone 17)"),
+         "Selected-iPhone symptom entry missing", 4)
+    must(lambda n: n.get("class") == "android.widget.EditText",
+         "Free-text symptom field missing", 4)
+    return "Relocated selected-model manual menu and symptom input opened; no external link or customer report"
+
 
 def demo_only():
-    # Reopen main to reset scroll position after visiting LAB 8.
+    # Reopen main to reset scroll position after visiting all six labs.
     adb("shell","input","keyevent","4")
     start_home()
     tap(must(by_id("btnAppleInfoContinue"),"Cannot reopen Apple Labs",10))
     guide=find(by_text(r"PANIC LOGS.*(?:Import Guide|Οδηγός Εισαγωγής)"))
     if guide is not None: tap(must(by_text(r"^OK$"),"Guide OK unreachable",8))
+    scroll_to_top()
     tap(must(by_text(r"DEMO MODE"), "Apple demonstration button unreachable", 2))
     time.sleep(1.4)
     # The demonstration must not crash, and must not count as a real import.
@@ -187,9 +260,11 @@ try:
         if model=="iPhone 18 Pro":
             check("18-pro-internal",lambda:open_details("btnPhoneInfoInternal",
                     "AppleDeviceInfoInternalActivity","iPhone 18 Pro"))
+    check("relocated-apple-troubleshooting", relocated_troubleshooting)
+    start_home()
     check("select-ipad",lambda:pick("iPad Pro 11 (M4)","ipad"))
     check("apple-labs", labs)
-    check("eight-apple-labs",verify_eight_buttons)
+    check("six-apple-labs",verify_six_buttons)
     check("apple-demo-ui",demo_only)
 finally:
     (OUT/"coverage.json").write_text(json.dumps(checks, ensure_ascii=False, indent=2))
