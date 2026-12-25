@@ -30,9 +30,9 @@ android {
         targetSdk = 36
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         // v7.0 release candidate (after closed-testing v6.2 code 92).
-        // Confirm versionCode 93 is unused in Play Console before upload.
+        // Confirm versionCode 94 is unused in Play Console before upload.
         // Version overrides remain available to CI.
-        versionCode = (project.findProperty('gelQaVersionCode') ?: '93').toString().toInteger()
+        versionCode = (project.findProperty('gelQaVersionCode') ?: '94').toString().toInteger()
         versionName = (project.findProperty('gelQaVersionName') ?: '7.0').toString()
 
 // ✅ SINGLE SOURCE OF ABI TRUTH
