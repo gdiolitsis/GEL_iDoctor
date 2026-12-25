@@ -2,15 +2,17 @@ package com.gel.cleaner;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.charset.StandardCharsets;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
 /** Release lint repairs preserve explicit evidence gates and navigation routes. */
 public final class ReleasePermissionNavigationContractTest {
     private static String src(String path) throws Exception {
-        Path p = Path.of("src/main", path);
-        if (!Files.isRegularFile(p)) p = Path.of("app/src/main", path);
-        return Files.readString(p);
+        Path p = Paths.get("src/main", path);
+        if (!Files.isRegularFile(p)) p = Paths.get("app/src/main", path);
+        return new String(Files.readAllBytes(p), StandardCharsets.UTF_8);
     }
     private static String java(String name) throws Exception {
         return src("java/com/gel/cleaner/" + name + ".java");
