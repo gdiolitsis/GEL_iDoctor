@@ -1,91 +1,67 @@
 name: Signed APK full UI exploration
 on:
   workflow_dispatch:
-    inputs:
-      evidence_artifact_id:
-        description: Optional existing QA evidence artifact to inspect instead of running emulators
-        type: string
-        default: ""
-      api_filter:
-        description: Android API selection
-        type: choice
-        options: [all, "30", "36"]
-        default: all
-      audit_scope:
-        description: Exploration scope
-        type: choice
-        options: [full, labs_only, menus_only]
-        default: full
-      language_filter:
-        description: Language selection
-        type: choice
-        options: [all, en, el]
-        default: all
 permissions:
   contents: read
   actions: read
 jobs:
-  inspect:
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.evidence_artifact_id != '' }}
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Inspect saved QA evidence
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ARTIFACT: ${{ inputs.evidence_artifact_id }}
-        run: |
-          set -euo pipefail
-          [[ "$ARTIFACT" =~ ^[0-9]+$ ]]
-          curl --fail --location -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/gdiolitsis/GEL_iDoctor/actions/artifacts/$ARTIFACT/zip" -o evidence.zip
-          python3 - <<'PY'
-          import zipfile,base64
-          z=zipfile.ZipFile('evidence.zip')
-          for n in z.namelist():
-              if n.endswith(('texts.txt','coverage.json','ui.xml')):
-                  print('EVIDENCE_FILE='+n)
-                  print(z.read(n).decode('utf-8',errors='replace')[:16000])
-          images=[n for n in z.namelist() if n.endswith('screen.png')]
-          for n in images[:2]:
-              print('EVIDENCE_IMAGE='+n+'|'+base64.b64encode(z.read(n)).decode())
-          PY
-  explore:
-    if: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'workflow_dispatch' && inputs.evidence_artifact_id == '') }}
+  verify-existing-apple-api30:
+    # Temporary verification branch: no build, signing secrets or publication.
+    if: github.repository == 'gdiolitsis/GEL_iDoctor' && github.ref == 'refs/heads/dot/idoc7-api30-apple-validation'
     strategy:
       fail-fast: false
       matrix:
-        api: ${{ fromJSON(github.event_name == 'pull_request' && '[30,36]' || inputs.api_filter == '30' && '[30]' || inputs.api_filter == '36' && '[36]' || '[30,36]') }}
-        language: ${{ fromJSON(github.event_name == 'pull_request' && '["en","el"]' || inputs.language_filter == 'en' && '["en"]' || inputs.language_filter == 'el' && '["el"]' || '["en","el"]') }}
+        language: [el, en]
     runs-on: ubuntu-24.04
-    timeout-minutes: 85
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 3
+          persist-credentials: false
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
         with:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
-      - name: Validate UI selector behavior
-        run: python3 tools/ci/test_ui_audit_selectors.py
-      - name: Download exact verified release APK from build 3803
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Verify unchanged production source and test harness
         run: |
           set -euo pipefail
-          curl --fail --location --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
-            https://api.github.com/repos/gdiolitsis/GEL_iDoctor/actions/artifacts/13580399347/zip -o "$RUNNER_TEMP/apk.zip"
-          echo "d8860f2c52d4daa987e69fd3037712783301321154c6f23800b7ce43636d126d  $RUNNER_TEMP/apk.zip" | sha256sum -c -
-          unzip -q "$RUNNER_TEMP/apk.zip" -d "$RUNNER_TEMP/apk"
-          apk="$(find "$RUNNER_TEMP/apk" -name '*.apk' -print -quit)"
-          test -s "$apk"
-          echo "AUDIT_APK=$apk" >> "$GITHUB_ENV"
-      - name: Explore real release UI and capture coverage
-        env:
-          AUDIT_SCOPE: ${{ github.event_name == 'pull_request' && 'full' || inputs.audit_scope }}
-        run: bash tools/ci/full_ui_audit.sh "$AUDIT_APK" "${{ matrix.api }}" "${{ matrix.language }}"
-      - name: Upload screenshots, UI hierarchy, coverage and logs
-        if: always()
-        uses: actions/upload-artifact@v6
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD~2)" = "01b37984776a4623c1c49096575fc48fd2ec27a9"
+          # The exact prior tested application and signing inputs are unchanged.
+          diff <(git ls-tree -r HEAD~2 -- app functions gradle scripts build.gradle settings.gradle gradle.properties) <(git ls-tree -r HEAD -- app functions gradle scripts build.gradle settings.gradle gradle.properties)
+          python3 tools/ci/test_ui_audit_selectors.py
+          python3 tools/ci/test_intro_apple_audit.py
+          python3 tools/ci/test_apple_navigation.py
+      - name: Download exact signed 7.0/93 verification artifact from run 35
+        uses: actions/download-artifact@v4
         with:
-          name: UI-audit-android-${{ matrix.api }}-${{ matrix.language }}
-          path: ${{ runner.temp }}/full-ui-audit
-          retention-days: 14
+          name: signed-release-APK-AAB
+          run-id: 51802406075
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/signed
+      - name: Verify prior APK and run targeted complete Apple pass on API 30
+        env:
+          AUDIT_SCOPE: menus_only
+          AUDIT_REQUIRE_WELCOME_OK: '1'
+          AUDIT_REQUIRE_ACCESSIBLE_SETTINGS: '1'
+          AUDIT_APPLE_MODE: '1'
+          AUDIT_LANGUAGE: ${{ matrix.language }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/signed"
+          test "$(cat SOURCE_COMMIT.txt)" = "01b37984776a4623c1c49096575fc48fd2ec27a9"
+          sha256sum --check SHA256SUMS.txt
+          printf '%s  %s\n' 'd036b097f3e4762371749ad80d822656bdf696107297ce30ef49feaa1eb83448' GEL_iDoctor_v7.0_signed.apk | sha256sum -c
+          apk="$PWD/GEL_iDoctor_v7.0_signed.apk"
+          cd "$GITHUB_WORKSPACE"
+          bash tools/ci/full_ui_audit.sh "$apk" 30 "$AUDIT_LANGUAGE"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: release-ui-api30-apple-retry-${{ matrix.language }}
+          path: ${{ runner.temp }}/full-ui-audit/
+          if-no-files-found: warn
+          retention-days: 30
