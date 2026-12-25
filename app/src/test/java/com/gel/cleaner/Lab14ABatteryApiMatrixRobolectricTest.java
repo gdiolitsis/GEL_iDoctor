@@ -20,7 +20,15 @@ public final class Lab14ABatteryApiMatrixRobolectricTest {
     private static void verifyReadDoesNotInventCapacity(int sdk) {
         assertEquals(sdk, Build.VERSION.SDK_INT);
         Context ctx = RuntimeEnvironment.getApplication();
-        iDoctorEngine.BatterySnapshot snapshot = new iDoctorEngine(ctx).readBatterySnapshotLab();
+        iDoctorEngine engine = new iDoctorEngine(ctx);
+        assertFalse("Robolectric SDK is still a host JVM", AndroidCommand.isAndroidRuntime());
+        assertFalse("Host root binaries are not Android root evidence", engine.isDeviceRooted());
+        assertEquals("Host properties are not Android properties", "", engine.getProp("ro.secure"));
+        assertEquals("Host Linux sysfs must never supply simulated hardware readings", "",
+                engine.readSysTextRootAware("/sys/class/dmi/id/product_name"));
+        assertEquals("Missing sysfs does not invoke host su", "",
+                engine.readSysTextRootAware("/sys/class/power_supply/idoctor-missing/charge_now"));
+        iDoctorEngine.BatterySnapshot snapshot = engine.readBatterySnapshotLab();
         assertNotNull("Battery snapshot should always be an object", snapshot);
 
         // Absence of a hardware counter must remain represented as unavailable.

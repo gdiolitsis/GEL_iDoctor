@@ -46,7 +46,6 @@ import android.view.WindowManager;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileReader;
-import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -2092,7 +2091,34 @@ if (!out.battery.valid) {
     // ============================================================
     // RAW HELPERS
     // ============================================================
+    private static final long ROOT_COMMAND_TIMEOUT_MS = 1500L;
+    private static final long ROOT_PROBE_CACHE_NS = 30_000_000_000L;
+    private boolean rootProbeGranted;
+    private long rootProbeCompletedAt;
+    private boolean rootProbeAttempted;
+
+    /** A denied/missing/unresponsive su must not be launched for every sysfs file. */
+    private synchronized boolean hasRootAccess() {
+        if (!AndroidCommand.isAndroidRuntime()) return false;
+        long now = System.nanoTime();
+        if (rootProbeAttempted && now - rootProbeCompletedAt < ROOT_PROBE_CACHE_NS)
+            return rootProbeGranted;
+        AndroidCommand.Result result = AndroidCommand.runAndroid(ROOT_COMMAND_TIMEOUT_MS,
+                "su", "-c", "id");
+        rootProbeGranted = result.success() && result.firstLine().startsWith("uid=0(");
+        rootProbeAttempted = true;
+        rootProbeCompletedAt = System.nanoTime();
+        return rootProbeGranted;
+    }
+
+    private synchronized void suspendRootAccess() {
+        rootProbeGranted = false;
+        rootProbeAttempted = true;
+        rootProbeCompletedAt = System.nanoTime();
+    }
+
     public boolean isDeviceRooted() {
+        if (!AndroidCommand.isAndroidRuntime()) return false;
         String[] paths = {
                 "/system/bin/su",
                 "/system/xbin/su",
@@ -2113,22 +2139,19 @@ if (!out.battery.valid) {
             } catch (Throwable ignore) { }
         }
 
-        try {
-            Process p =
-                    Runtime.getRuntime().exec(new String[]{"su", "-c", "id"});
-            int rc = p.waitFor();
-            return rc == 0;
-        } catch (Throwable ignore) { }
-
-        try {
-            Process proc = Runtime.getRuntime().exec(new String[]{"sh", "-c", "which su"});
-            BufferedReader in = new BufferedReader(new InputStreamReader(proc.getInputStream()));
-            String line = in.readLine();
-            in.close();
-            return line != null && !line.trim().isEmpty();
-        } catch (Throwable ignore) { }
-
-        return false;
+        // Preserve the old "which su" detection without creating a shell or
+        // asking for root merely to establish that an executable exists.
+        String searchPath = System.getenv("PATH");
+        if (searchPath != null) {
+            for (String directory : searchPath.split(File.pathSeparator)) {
+                if (!directory.startsWith("/")) continue;
+                try {
+                    File su = new File(directory, "su");
+                    if (su.isFile() && su.canExecute()) return true;
+                } catch (SecurityException ignore) { }
+            }
+        }
+        return hasRootAccess();
     }
 
     public String readTextFile(String path, int maxLen) {
@@ -2177,17 +2200,11 @@ if (!out.battery.valid) {
     }
 
     public String getProp(String key) {
-        try {
-            Process p = Runtime.getRuntime().exec(new String[]{"getprop", key});
-            BufferedReader br = new BufferedReader(new InputStreamReader(p.getInputStream()));
-            String line = br.readLine();
-            br.close();
-            return line != null ? line.trim() : "";
-        } catch (Throwable ignore) {
+        if (key == null || !key.matches("[A-Za-z0-9_][A-Za-z0-9_.-]*"))
             return "";
-        }
+        return AndroidCommand.runAndroid(500, "getprop", key).firstLine();
     }
-    
+
     public long getBestFullCapacityMah() {
 
     BatterySnapshot b = readBatterySnapshot();
@@ -2235,27 +2252,23 @@ public int getBatterySOH() {
     // ROOT-AWARE HELPERS
     // ============================================================
     public String readSysTextRootAware(String path) {
-        try {
-            BufferedReader br = new BufferedReader(new FileReader(path));
-            String s = br.readLine();
-            br.close();
-            if (s != null) return s.trim();
-        } catch (Throwable ignore) { }
+        // Host Linux sysfs is not the simulated Android device's hardware.
+        if (path == null || (!AndroidCommand.isAndroidRuntime()
+                && path.startsWith("/sys/"))) return "";
 
-        Process p = null;
-        BufferedReader br = null;
-        try {
-            p = Runtime.getRuntime().exec(new String[]{"su", "-c", "cat " + path});
-            br = new BufferedReader(new InputStreamReader(p.getInputStream()));
-            String s = br.readLine();
-            if (s != null) return s.trim();
-        } catch (Throwable ignore) {
-        } finally {
-            try { if (br != null) br.close(); } catch (Throwable ignore) { }
-            try { if (p != null) p.destroy(); } catch (Throwable ignore) { }
-        }
+        try (BufferedReader br = new BufferedReader(new FileReader(path))) {
+            String line = br.readLine();
+            if (line != null) return line.trim();
+        } catch (Exception ignore) { }
 
-        return "";
+        String command = AndroidCommand.rootReadCommand(path);
+        if (command == null || !hasRootAccess()) return "";
+        AndroidCommand.Result result = AndroidCommand.runAndroid(
+                ROOT_COMMAND_TIMEOUT_MS, "su", "-c", command);
+        // Missing/denied sysfs attributes can have nonzero exit codes without
+        // implying lost root access. Timeouts/launch failures stop repeated attempts.
+        if (!result.completed) suspendRootAccess();
+        return result.firstLine();
     }
 
     public long readSysLongRootAware(String path) {

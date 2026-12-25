@@ -1,0 +1,9 @@
+# iDoctor 7.0 / 93 — Android JVM hang diagnosis
+
+GitHub Actions run 51776737202, job 160066527072, source 05d954f3a1528353d1a908a68bf924b447e983f5. SDK prefetch and backend tests passed. 354 Android JVM test cases emitted PASSED before the run stopped at Lab14ABatteryApiMatrixRobolectricTest.android10BatterySnapshotSmoke. The step timed out after 35 minutes. Evidence artifact 17846697129, verified ZIP SHA-256 b346c8a719f34da3f7996388862f97d8e42e9cc65901ab40b3fcc4b641d12b12.
+
+All seven watchdog snapshots show SDK 29 Main Thread stuck in ProcessPipeInputStream.read / BufferedReader.readLine at iDoctorEngine.readSysTextRootAware:2250, following a su subprocess launched by battery-node discovery. This is not a dependency download hang. No test cases were marked failed before the timeout, but the suite was incomplete and failed overall.
+
+Correction: guard Android tools by actual Android runtime identity, not simulated SDK version; avoid treating host Linux sysfs as Android evidence; bounded subprocess stdout/stderr without waiting for a line or EOF; validated literal sysfs paths; cache and cool down unavailable root capability. Keep direct readable sysfs and authorized root access on actual Android. Keep every API 29/30/31 smoke test and add assertions against host command execution and host sysfs interpretation. The five new subprocess tests use real benign Java child processes (not su or getprop).
+
+Verification before CI: actual JUnit 4.13.2, 5/5 subprocess/host/path regression tests passed; all 332 Java files syntax parsed with Java 17 grammar, no syntax errors; git diff --check clean. The full Android suite, device hardware checks, release lint, APK/AAB signing and emulator UI matrix remain unverified until their actual runs complete. No Play Console or production changes.
