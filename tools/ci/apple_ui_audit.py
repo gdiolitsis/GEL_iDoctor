@@ -12,7 +12,8 @@ import sys
 import time
 import xml.etree.ElementTree as ET
 from ui_audit_selectors import (find_visible, is_visible, scroll_gesture, matching,
-                                dismiss_scoped_intro, apple_lab_numbers)
+                                dismiss_scoped_intro, apple_lab_numbers,
+                                find_bidirectional, apple_home_mode)
 
 PKG = "com.gel.iDoctor"
 OUT = pathlib.Path(sys.argv[1]) / "apple"
@@ -43,22 +44,7 @@ def by_text(expr):
     return lambda n: bool(matching(expr, n.get("text", ""), re.I))
 
 def find(predicate, pages=0):
-    previous = None
-    for step in range(pages+1):
-        root = dump()
-        found = find_visible(root, predicate)
-        if found is not None: return found
-        state = ET.tostring(root)
-        if state == previous: break
-        previous = state
-        if step < pages:
-            coords = scroll_gesture(root, True)
-            if coords is None:
-                adb("shell", "input", "swipe", "400","1000","400","250","280")
-            else:
-                adb("shell", "input", "swipe", *(str(v) for v in coords), "280")
-            time.sleep(.4)
-    return None
+    return find_bidirectional(dump, swipe_page, predicate, pages)
 
 def must(predicate, msg, pages=0):
     obj = find(predicate, pages)
@@ -124,20 +110,32 @@ def start_home():
 
 def enter_apple():
     start_home()
-    if find(by_id("btnAppleDeviceDeclaration"), 10) is not None:
-        return "Already in Apple mode"
-    control = find(by_id("btnReturnAndroid"), 10)
-    if control is not None:
+    scroll_to_top()
+    # Find either the declaration or the platform switch, without first
+    # consuming the whole Android list looking for an Apple-only control.
+    control = find(lambda n: by_id("btnAppleDeviceDeclaration")(n)
+                   or by_id("btnReturnAndroid")(n), 10)
+    current_mode = apple_home_mode(dump())
+    if current_mode == "apple":
+        # The switch may already say Return to Android while declaration
+        # is above the viewport. Never toggle out of verified Apple mode.
+        pass
+    elif current_mode == "android" and control is not None and by_id("btnReturnAndroid")(control):
         tap(control)
-    else:
+    elif control is None:
         # A clean install may be showing the first-run platform chooser.
         choice = must(by_text(r"OTHER APPLE DEVICE|ΑΛΛΗ ΣΥΣΚΕΥΗ APPLE"),
                       "No Apple mode switch / onboarding option", 2)
         tap(choice)
+    else:
+        raise AssertionError("Platform mode could not be verified before switching")
     dismiss_apple_intro()
+    # Android 11 retained the bottom scroll offset after recreate on BOTH
+    # locales in run #35. The Apple declaration is near the top of scrollRoot.
+    scroll_to_top()
     must(by_id("btnAppleDeviceDeclaration"),
          "Apple declaration is unreachable after switching platform", 10)
-    return "Apple mode entered"
+    return "Apple mode entered; actual declaration visible"
 
 def pick(model, family="iphone"):
     tap(must(by_id("btnAppleDeviceDeclaration"), "Missing Apple declare control", 10))

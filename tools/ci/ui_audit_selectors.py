@@ -1,6 +1,7 @@
 """Pure selectors for Android UI XML; no device or account access."""
 import re
 import unicodedata
+import xml.etree.ElementTree as ET
 
 MANUAL_ENTRY = r"^GEL (?:Android Manual Tests|Χειροκίνητα Tests Android)$"
 
@@ -180,3 +181,43 @@ def apple_lab_numbers(root):
         if match:
             found.add(int(match.group(1)))
     return found
+
+
+def find_bidirectional(dump, swipe, predicate, pages=0):
+    """Search current viewport, then forward and back within bounded budgets.
+
+    An Activity recreation can retain a small screen's previous scroll
+    position. Repeated XML at the end of one direction does not prove that
+    a control is absent elsewhere. No scrollable viewport means no gesture.
+    """
+    root = dump()
+    found = find_visible(root, predicate)
+    if found is not None or pages <= 0:
+        return found
+    for up, budget in ((True, pages), (False, pages * 2)):
+        for _ in range(budget):
+            before = ET.tostring(root)
+            if not swipe(root, up):
+                break
+            root = dump()
+            found = find_visible(root, predicate)
+            if found is not None:
+                return found
+            if ET.tostring(root) == before:
+                break
+    return None
+
+
+def apple_home_mode(root):
+    """Observe the mode from the real declaration or exact platform switch."""
+    declaration = find_visible(root, lambda n: n.get("resource-id", "").endswith("/btnAppleDeviceDeclaration"))
+    if declaration is not None:
+        return "apple"
+    toggle = find_visible(root, lambda n: n.get("resource-id", "").endswith("/btnReturnAndroid"))
+    if toggle is None:
+        return None
+    if matching(r"^(RETURN TO ANDROID MODE|ΕΠΙΣΤΡΟΦΗ ΣΕ ANDROID)$", toggle.get("text", ""), re.I):
+        return "apple"
+    if matching(r"^(RETURN TO APPLE MODE|ΕΠΙΣΤΡΟΦΗ ΣΕ APPLE)$", toggle.get("text", ""), re.I):
+        return "android"
+    return None

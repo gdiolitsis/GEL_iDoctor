@@ -87,6 +87,7 @@ jobs:
           python3 tools/ci/test_lab29_guidance_privacy_contract.py
           python3 tools/ci/test_ui_audit_selectors.py
           python3 tools/ci/test_intro_apple_audit.py
+          python3 tools/ci/test_apple_navigation.py
       - name: Prefetch and verify Robolectric runtime SDKs
         timeout-minutes: 15
         shell: bash
