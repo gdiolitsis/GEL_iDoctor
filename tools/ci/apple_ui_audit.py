@@ -13,7 +13,8 @@ import time
 import xml.etree.ElementTree as ET
 from ui_audit_selectors import (find_visible, is_visible, scroll_gesture, matching,
                                 dismiss_scoped_intro, apple_lab_numbers,
-                                find_bidirectional, apple_home_mode)
+                                find_bidirectional, apple_home_mode,
+                                collect_apple_lab_inventory)
 
 PKG = "com.gel.iDoctor"
 OUT = pathlib.Path(sys.argv[1]) / "apple"
@@ -21,6 +22,7 @@ OUT.mkdir(parents=True, exist_ok=True)
 LANG = sys.argv[2]
 checks = []
 snap = 0
+lab_entry_snapshot = None
 
 def adb(*args, binary=False):
     return subprocess.check_output(["adb", *args], timeout=45, stderr=subprocess.PIPE,
@@ -52,10 +54,12 @@ def must(predicate, msg, pages=0):
     return obj
 
 def screenshot(name):
-    global snap
+    global snap, lab_entry_snapshot
     snap += 1
     base = OUT / ("%03d-" % snap + re.sub("[^a-z0-9_-]", "_", name.lower()))
     t = dump()
+    if name == "apple-labs":
+        lab_entry_snapshot = t
     base.with_suffix(".xml").write_bytes(ET.tostring(t, encoding="utf-8"))
     base.with_suffix(".png").write_bytes(adb("exec-out", "screencap", "-p", binary=True))
     return base.name
@@ -194,21 +198,17 @@ def scroll_to_top():
         raise AssertionError("Apple lab list did not reach top")
 
 def verify_six_buttons():
-    scroll_to_top()
-    seen = set()
-    previous = None
-    for _ in range(20):
-        root = dump()
-        seen.update(apple_lab_numbers(root))
-        state = ET.tostring(root)
-        if state == previous or not swipe_page(root):
-            break
-        previous = state
-    else:
-        raise AssertionError("Apple lab inventory did not reach bottom")
+    # The preceding apple-labs check has a real captured entry viewport.
+    # Retain it and every newly observed set while scrolling in both directions.
+    captures = []
+    def evidence(root):
+        path = OUT / ("inventory-%02d.xml" % (len(captures) + 1))
+        path.write_bytes(ET.tostring(root, encoding="utf-8"))
+        captures.append(path.name)
+    seen = collect_apple_lab_inventory(lab_entry_snapshot, dump, swipe_page, evidence)
     if seen != set(range(1,7)):
         raise AssertionError("Expected exactly LAB 1–6, observed " + str(sorted(seen)))
-    return "Exact six-lab inventory verified through scrolling"
+    return "Exact six-lab inventory verified; evidence: " + ", ".join(captures)
 
 
 def relocated_troubleshooting():
@@ -271,3 +271,4 @@ finally:
     failures=[x["name"] for x in checks if x["status"]=="FAIL"]
     print("APPLE_UI_QA_FAILURES="+json.dumps(failures),flush=True)
     if failures: sys.exit(3)
+
