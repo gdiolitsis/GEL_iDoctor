@@ -47,7 +47,11 @@ public final class LabsEvidenceOnlyReportContractTest {
 
     @Test public void storageAndThermalResultsRemainFactual() throws Exception {
         String fourteen = section("private void lab14BatteryHealthStressTest()", "private void lab15ChargingSystemSmart()");
-        assertTrue(fourteen.contains("Μετρήθηκε έντονη πτώση τάσης κατά την καταπόνηση"));
+        assertTrue(fourteen.contains("Παρατήρηση πτώσης τάσης"));
+        assertTrue(fourteen.contains("Lab14HumanVerdict.evaluate("));
+        Lab14HumanVerdict.Decision result = Lab14HumanVerdict.evaluate(true, "Critical", true, false, false, false, false, false, 3f, 38f);
+        assertTrue(result.message.contains("μετρήθηκε αυξημένη πτώση τάσης"));
+        assertTrue(result.message.contains("δεν αποδεικνύει βλάβη"));
         assertFalse(fourteen.contains("Έντονη πτώση τάσης — πιθανή φθορά κυψελών"));
 
         String sixteen = section("private void lab16ThermalSnapshot()", "private void lab17RunAuto()");

@@ -144,4 +144,18 @@ public final class Lab14HumanVerdictTest {
                 "Normal", true, false, false, false, false, false, 3f, 52f);
         assertTrue(hot.message.contains("very high temperature"));
     }
+    @Test public void criticalSagDoesNotOverrideIndependentThermalEvidence() {
+        assertEquals(Lab14HumanVerdict.Tone.CAUTION, verdict("Critical", 9f, 35f).tone);
+        assertEquals(Lab14HumanVerdict.Tone.NEUTRAL, verdict("Critical", Float.NaN, 35f).tone);
+    }
+
+    @Test public void unconfirmedReturnDoesNotInventRecovery() {
+        for (boolean greek : new boolean[] {true, false}) {
+            Lab14HumanVerdict.Decision d = Lab14HumanVerdict.evaluate(greek, "Critical",
+                    true, false, false, false, false, false, 2f, 38f);
+            assertEquals(Lab14HumanVerdict.Tone.POSITIVE, d.tone);
+            assertTrue(d.message.contains(greek ? "Δεν επιβεβαιώθηκε επιστροφή" : "was not confirmed"));
+            assertFalse(d.message.contains(greek ? "Η τάση ανέκαμψε" : "Voltage recovered"));
+        }
+    }
 }

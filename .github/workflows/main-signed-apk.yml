@@ -86,30 +86,70 @@ jobs:
           python3 tools/iphone/verify_apple_repair_source_coverage.py
           python3 tools/ci/test_lab29_guidance_privacy_contract.py
           python3 tools/ci/test_ui_audit_selectors.py
-      - name: Full Android JVM suite, release lint and optimized APK/AAB
-        timeout-minutes: 65
+      - name: Prefetch and verify Robolectric runtime SDKs
+        timeout-minutes: 15
         shell: bash
         run: |
           set -euo pipefail
-          ./gradlew :app:testDebugUnitTest :app:lintRelease :app:assembleRelease :app:bundleRelease \
-            -x :app:uploadCrashlyticsMappingFileRelease \
-            -x :app:uploadCrashlyticsSymbolFileRelease \
+          bash tools/ci/fetch_robolectric_sdks.sh "$RUNNER_TEMP/gel-robolectric-sdk" \
+            2>&1 | tee "$RUNNER_TEMP/gel-release-evidence/robolectric-sdks.txt"
+          echo "GEL_ROBOLECTRIC_SDK_DIR=$RUNNER_TEMP/gel-robolectric-sdk" >> "$GITHUB_ENV"
+      - name: Full Android JVM suite with live test progress
+        timeout-minutes: 35
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Preserve active JVM stacks if a test stalls, without printing JVM
+          # command lines, environment variables or any signing secrets.
+          (
+            while sleep 300; do
+              date -u
+              while read -r pid _; do
+                timeout 15s jcmd "$pid" Thread.print -l || true
+              done < <(jps -l | grep -E 'GradleWorkerMain|GradleDaemon' || true)
+            done
+          ) > "$RUNNER_TEMP/gel-release-evidence/jvm-watchdog.txt" 2>&1 &
+          watchdog=$!
+          trap 'kill "$watchdog" 2>/dev/null || true' EXIT
+          ./gradlew :app:testDebugUnitTest \
             --no-daemon --no-parallel --max-workers=2 --console=plain \
-            2>&1 | tee "$RUNNER_TEMP/gel-release-evidence/gradle.txt"
+            2>&1 | tee "$RUNNER_TEMP/gel-release-evidence/gradle-tests.txt"
           python3 - <<'PY'
-          import pathlib, os, xml.etree.ElementTree as ET
+          import pathlib, os, re, xml.etree.ElementTree as ET
           files = sorted(pathlib.Path("app/build/test-results/testDebugUnitTest").glob("TEST-*.xml"))
           assert files, "No JVM test receipts"
           stats = {k: 0 for k in ("tests","failures","errors","skipped")}
+          expected = set()
+          for source in pathlib.Path("app/src/test/java").rglob("*.java"):
+              content = source.read_text(encoding="utf-8")
+              if re.search(r"@Test\b", content):
+                  package = re.search(r"^package\s+([\w.]+);", content, re.M)
+                  assert package, source
+                  expected.add(package[1] + "." + source.stem)
+          actual = set()
           for f in files:
               root = ET.parse(f).getroot()
               assert root.tag == "testsuite", f
+              for case in root.findall("testcase"):
+                  actual.add(case.get("classname"))
               for k in stats: stats[k] += int(root.get(k, 0))
-          assert stats["tests"] > 0 and not stats["failures"] and not stats["errors"], stats
+          missing = expected - actual
+          assert not missing, f"Missing test-class receipts: {sorted(missing)}"
+          assert stats["tests"] > 0 and not any(stats[k] for k in ("failures", "errors", "skipped")), stats
           text = "\n".join(f"{k}={v}" for k,v in stats.items()) + "\n"
           print(text)
           pathlib.Path(os.environ["RUNNER_TEMP"],"gel-release-evidence","android-jvm-counts.txt").write_text(text)
           PY
+      - name: Release lint and optimized APK/AAB
+        timeout-minutes: 40
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew :app:lintRelease :app:assembleRelease :app:bundleRelease \
+            -x :app:uploadCrashlyticsMappingFileRelease \
+            -x :app:uploadCrashlyticsSymbolFileRelease \
+            --no-daemon --no-parallel --max-workers=2 --console=plain \
+            2>&1 | tee "$RUNNER_TEMP/gel-release-evidence/gradle-release.txt"
       - name: Verify native libraries before signing
         shell: bash
         run: |

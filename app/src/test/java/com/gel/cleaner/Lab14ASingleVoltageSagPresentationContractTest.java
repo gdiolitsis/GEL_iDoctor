@@ -27,10 +27,12 @@ public final class Lab14ASingleVoltageSagPresentationContractTest {
         String result = between(src(), "private void lab14LogStressResult(",
                 "private void lab14LogFinalScore(");
         assertTrue(result.contains("if (!sagValid)"));
+        assertTrue(result.contains("res.label = \"Insufficient electrical data\";"));
+        assertTrue(result.contains("lab14LastLabel = res.label;"));
         assertTrue(result.contains("logLabelValue(gr ? \"Πτώση τάσης υπό φορτίο\""));
         assertTrue(result.contains("gr ? \"Μη μετρήσιμη\" : \"Not measurable\""));
         assertTrue(result.contains("\"Critical\".equals(labelSafe) || \"Weak\".equals(labelSafe)"));
-        assertTrue(result.contains("logLabelWarnValue(gr ? \"Πτώση τάσης υπό φορτίο\""));
+        assertTrue(result.contains("logLabelWarnValue(gr ? \"Παρατήρηση πτώσης τάσης\""));
         assertTrue(result.contains("logLabelOkValue(gr ? \"Πτώση τάσης υπό φορτίο\""));
         assertTrue(result.contains("finalSag < 0.045f"));
         assertTrue(result.contains("finalSag < 0.080f"));

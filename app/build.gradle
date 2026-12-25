@@ -79,6 +79,17 @@ buildTypes {
             // mirror provides the same published artifacts without disabling tests.
             systemProperty 'robolectric.dependency.repo.url', 'https://maven-central.storage-download.googleapis.com/maven2/'
             systemProperty 'robolectric.dependency.repo.id', 'google-maven-central-mirror'
+            // CI resolves verified SDK artifacts before testing; a missing
+            // jar fails explicitly instead of hanging in the runtime downloader.
+            def localSdks = System.getenv('GEL_ROBOLECTRIC_SDK_DIR')
+            if (localSdks) {
+                systemProperty 'robolectric.dependency.dir', localSdks
+                systemProperty 'robolectric.offline', 'true'
+            }
+            testLogging {
+                events 'started', 'passed', 'skipped', 'failed'
+                exceptionFormat 'full'
+            }
         }
     }
 

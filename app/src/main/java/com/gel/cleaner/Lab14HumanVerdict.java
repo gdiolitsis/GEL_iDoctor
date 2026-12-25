@@ -74,19 +74,6 @@ public final class Lab14HumanVerdict {
                     "Η ένδειξη φόρτισης της μπαταρίας δεν ήταν απόλυτα συνεπής στη δοκιμή. Αν δεν σου δημιουργεί προβλήματα στην καθημερινή χρήση, μπορείς να αγνοήσεις αυτή την αστάθεια των μετρήσεων. Αν το ποσοστό πέφτει απότομα ή το κινητό σβήνει απρόσμενα, ζήτησε τεχνικό έλεγχο. Δεν χρειάζεται δεύτερη καταπόνηση μόνο γι' αυτή την ένδειξη.",
                     "The battery charge indicator was not fully consistent during this test. If it causes no problems in everyday use, you can disregard this measurement variation. Seek technical assessment if the percentage jumps suddenly or the phone unexpectedly shuts down. This finding alone does not require another stress test.");
         }
-        if ("Critical".equals(stressClass)) {
-            // Experimental sag classification, NOT a confirmed battery fault.
-            // A rebound can be observed even if voltage did not return to baseline.
-            // Neither case alone warrants a replacement suggestion or retesting.
-            if (voltageReturnedNearBaseline) {
-                return result(Tone.POSITIVE, greek,
-                        "Στην καταπόνηση μετρήθηκε αυξημένη πτώση τάσης. Μετά το φορτίο η τάση επέστρεψε κοντά στην αρχική της τιμή. Η ένδειξη αυτή δεν αποδεικνύει βλάβη και δεν δικαιολογεί από μόνη της αντικατάσταση μπαταρίας ή νέο τεστ. Αν η συσκευή λειτουργεί κανονικά, δεν χρειάζεται κάποια ενέργεια. Αν υπάρχουν ξαφνικά σβησίματα ή αστάθεια στην καθημερινή χρήση, ζήτησε τεχνικό έλεγχο. Αν δεν σε ικανοποιεί η πεσμένη αυτονομία, σκέψου την αντικατάσταση της μπαταρίας.",
-                        "The stress test recorded an elevated voltage drop. Voltage returned close to its initial level after the load. This finding alone does not establish a fault or justify battery replacement or another stress test. No action is needed if the phone works normally. Seek technical assessment if unexpected shutdowns or instability occur in daily use. If battery life has declined and no longer meets your needs, you may consider replacing the battery.");
-            }
-            return result(Tone.POSITIVE, greek,
-                    "Στην καταπόνηση μετρήθηκε αυξημένη πτώση τάσης. Η τάση ανέκαμψε μετά το φορτίο, χωρίς να επιβεβαιωθεί επιστροφή κοντά στην αρχική της τιμή. Αυτή η ένδειξη από μόνη της δεν αποδεικνύει βλάβη και δεν δικαιολογεί αντικατάσταση μπαταρίας ή νέο τεστ. Αν η συσκευή λειτουργεί κανονικά, δεν χρειάζεται κάποια ενέργεια. Αν εμφανίζονται ξαφνικά σβησίματα ή αστάθεια στην καθημερινή χρήση, ζήτησε τεχνικό έλεγχο. Αν δεν σε ικανοποιεί η πεσμένη αυτονομία, σκέψου την αντικατάσταση της μπαταρίας.",
-                    "The stress test recorded an elevated voltage drop. Voltage recovered after the load, but a return close to the initial level was not confirmed. This finding alone does not establish a fault or justify battery replacement or another stress test. No action is needed if the phone works normally. Seek technical assessment if unexpected shutdowns or instability occur in daily use. If battery life has declined and no longer meets your needs, you may consider replacing the battery.");
-        }
         if (!Float.isFinite(thermalRiseC) || thermalRiseC < -2f || thermalRiseC > 20f) {
             return result(Tone.NEUTRAL, greek,
                     "Πήραμε ηλεκτρικές μετρήσεις, αλλά δεν έχουμε αξιόπιστη εικόνα της αλλαγής θερμοκρασίας. Γι' αυτό δεν δίνουμε συνολική αξιολόγηση. Δεν σημαίνει ότι χρειάζεται αλλαγή μπαταρίας. Η επανάληψη είναι προαιρετική, όχι απαραίτητη· αν υπάρχει πρόβλημα στην καθημερινή χρήση, ζήτησε τεχνικό έλεγχο.",
@@ -97,10 +84,23 @@ public final class Lab14HumanVerdict {
                     "Η θερμοκρασία της μπαταρίας ανέβηκε αισθητά στη δοκιμή, χωρίς όμως να φτάσει σε υψηλή απόλυτη θερμοκρασία. Αυτή η μεταβολή από μόνη της δεν σημαίνει ότι υπάρχει βλάβη ή ότι χρειάζεται αντικατάσταση. Δεν χρειάζεται να ξανακάνεις καταπόνηση μόνο γι' αυτό. Αν παρατηρείς ασυνήθιστη ζέστη στην κανονική χρήση, ζήτησε τεχνικό έλεγχο.",
                     "Battery temperature rose noticeably during stress, but the absolute temperature was not high. The rise alone does not establish a fault or need for replacement. No repeat stress test is needed for this alone. Seek assessment if the phone gets unusually hot during normal use.");
         }
+        if ("Critical".equals(stressClass)) {
+            // Experimental sag classification, NOT a confirmed battery fault.
+            // A rebound can be observed even if voltage did not return to baseline.
+            // Neither case alone warrants a replacement suggestion or retesting.
+            if (voltageReturnedNearBaseline) {
+                return result(Tone.POSITIVE, greek,
+                        "Στην καταπόνηση μετρήθηκε αυξημένη πτώση τάσης. Μετά το φορτίο η τάση επέστρεψε κοντά στην αρχική της τιμή. Η ένδειξη αυτή δεν αποδεικνύει βλάβη και δεν δικαιολογεί από μόνη της αντικατάσταση μπαταρίας ή νέο τεστ. Αν η συσκευή λειτουργεί κανονικά, δεν χρειάζεται κάποια ενέργεια. Αν υπάρχουν ξαφνικά σβησίματα ή αστάθεια στην καθημερινή χρήση, ζήτησε τεχνικό έλεγχο. Αν δεν σε ικανοποιεί η πεσμένη αυτονομία, σκέψου την αντικατάσταση της μπαταρίας.",
+                        "The stress test recorded an elevated voltage drop. Voltage returned close to its initial level after the load. This finding alone does not establish a fault or justify battery replacement or another stress test. No action is needed if the phone works normally. Seek technical assessment if unexpected shutdowns or instability occur in daily use. If battery life has declined and no longer meets your needs, you may consider replacing the battery.");
+            }
+            return result(Tone.POSITIVE, greek,
+                    "Στην καταπόνηση μετρήθηκε αυξημένη πτώση τάσης. Δεν επιβεβαιώθηκε επιστροφή της τάσης κοντά στην αρχική της τιμή μετά το φορτίο. Αυτή η ένδειξη από μόνη της δεν αποδεικνύει βλάβη και δεν δικαιολογεί αντικατάσταση μπαταρίας ή νέο τεστ. Αν η συσκευή λειτουργεί κανονικά, δεν χρειάζεται κάποια ενέργεια. Αν εμφανίζονται ξαφνικά σβησίματα ή αστάθεια στην καθημερινή χρήση, ζήτησε τεχνικό έλεγχο. Αν δεν σε ικανοποιεί η πεσμένη αυτονομία, σκέψου την αντικατάσταση της μπαταρίας.",
+                    "The stress test recorded an elevated voltage drop. A return close to the initial voltage after the load was not confirmed. This finding alone does not establish a fault or justify battery replacement or another stress test. No action is needed if the phone works normally. Seek technical assessment if unexpected shutdowns or instability occur in daily use. If battery life has declined and no longer meets your needs, you may consider replacing the battery.");
+        }
         if ("Weak".equals(stressClass)) {
             return result(Tone.POSITIVE, greek,
-                    "Η μπαταρία σου έχει σημάδια φυσιολογικής φθοράς, αλλά ανταποκρίθηκε αξιόπιστα στην καταπόνηση. Στη συγκεκριμένη δοκιμή δεν βρέθηκε άλλο πρόβλημα καλής λειτουργίας. Η αυτονομία της μπορεί να έχει μειωθεί, αλλά το 14Α δεν μετρά πόσες ώρες έχει χάσει. Μπορείς να συνεχίσεις να τη χρησιμοποιείς. Αν θέλεις μεγαλύτερη αυτονομία, μπορείς να επιλέξεις αντικατάσταση.",
-                    "Your battery shows signs consistent with normal wear, but responded reliably under stress. No additional functional concern was found in this test. Runtime may have decreased, although Lab 14A does not measure hours lost. You may continue using it. Replacement is an option if you want longer runtime.");
+                    "Η μπαταρία σου έχει σημάδια φυσιολογικής φθοράς, αλλά ανταποκρίθηκε αξιόπιστα στην καταπόνηση. Στη συγκεκριμένη δοκιμή δεν βρέθηκε άλλο πρόβλημα καλής λειτουργίας. Η αυτονομία της μπορεί να έχει μειωθεί, αλλά το 14Α δεν μετρά πόσες ώρες έχει χάσει. Μπορείς να συνεχίσεις να τη χρησιμοποιείς, εφόσον η συσκευή λειτουργεί κανονικά. Αν εμφανιστούν ξαφνικά σβησίματα ή αστάθεια, ζήτησε τεχνικό έλεγχο. Αν θέλεις μεγαλύτερη αυτονομία, μπορείς να επιλέξεις αντικατάσταση.",
+                    "Your battery shows signs consistent with normal wear, but responded reliably under stress. No additional functional concern was found in this test. Runtime may have decreased, although Lab 14A does not measure hours lost. You may continue using it as long as the phone works normally. Seek technical assessment if unexpected shutdowns or instability occur. Replacement is an option if you want longer runtime.");
         }
         return result(Tone.POSITIVE, greek,
                 "Η μπαταρία σου ανταποκρίθηκε άριστα στην καταπόνηση. Οι μετρήσεις της συγκεκριμένης δοκιμής ήταν φυσιολογικές. Δεν χρειάζεται κάποια ενέργεια από αυτό το αποτέλεσμα.",

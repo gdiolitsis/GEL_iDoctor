@@ -60,9 +60,9 @@ public final class Lab14BatteryStressEvidencePresentationTest {
         assertTrue(s.contains("labelSafe = \"Critical\";"));
         assertTrue(s.contains("lab14DisplayStressClass(labelSafe, gr)"));
         assertTrue(s.contains("lab14DisplayStressClass(labelSafe, gr)"));
-        assertTrue(s.contains("lab14DisplayStressClass(lbl, gr)"));
-        assertTrue(s.contains("Αυξημένη πτώση τάσης — επανέλεγχος"));
-        assertTrue(s.contains("Αυξημένη πτώση τάσης υπό φορτίο — απαιτείται επανέλεγχος"));
+        assertTrue(s.contains("lab14DisplayStressClass(lab14StressClass, gr)"));
+        assertTrue(s.contains("Αυξημένη πτώση τάσης υπό φορτίο"));
+        assertFalse(s.contains("Αυξημένη πτώση τάσης υπό φορτίο — απαιτείται επανέλεγχος"));
         assertFalse(s.contains("Η συμπεριφορά φαίνεται φυσιολογική"));
     }
 
@@ -71,8 +71,10 @@ public final class Lab14BatteryStressEvidencePresentationTest {
         String block = section(s, "private void lab14LogFinalScore(",
                 "// LAB 14 — LOG SAVE");
         assertTrue(block.contains("Lab14HumanVerdict.evaluate("));
-        assertTrue(block.contains("fullValidRun, limiter, collapse, smartSwelling,"));
+        assertTrue(block.contains("fullValidRun, limiter, collapse,"));
         assertTrue(block.contains("calibration, electricalBehaviourFlag, thermalRiseC, batteryPeakC"));
+        assertFalse(block.contains("smartSwelling"));
+        assertTrue(block.contains("Math.abs(vStart[0] - vRecover[0]) <= 0.06f"));
         assertTrue(block.contains("if (humanVerdict.tone == Lab14HumanVerdict.Tone.POSITIVE)"));
         assertTrue(block.contains("logLabelOkValue(humanLabel, humanVerdict.message);"));
         assertTrue(block.contains("logLabelWarnValue(humanLabel, humanVerdict.message);"));
@@ -81,8 +83,11 @@ public final class Lab14BatteryStressEvidencePresentationTest {
 
     @Test public void noAdditionalAnomalyDoesNotClaimCompletelyHealthyBattery() throws Exception {
         String s = source();
-        assertTrue(s.contains("Δεν καταγράφηκε πρόσθετη ηλεκτρική ανωμαλία στις ελεγχόμενες ενδείξεις"));
-        assertTrue(s.contains("No additional electrical anomaly was recorded"));
+        Lab14HumanVerdict.Decision d = Lab14HumanVerdict.evaluate(true, "Weak", true, false, false, false, false, false, 3f, 38f);
+        assertEquals(Lab14HumanVerdict.Tone.POSITIVE, d.tone);
+        assertTrue(d.message.contains("Στη συγκεκριμένη δοκιμή δεν βρέθηκε άλλο πρόβλημα"));
+        assertTrue(d.message.contains("εφόσον η συσκευή λειτουργεί κανονικά"));
+        assertFalse(d.message.contains("απόλυτα υγιής"));
         assertFalse(s.contains("Electrical behaviour appears normal"));
     }
 }

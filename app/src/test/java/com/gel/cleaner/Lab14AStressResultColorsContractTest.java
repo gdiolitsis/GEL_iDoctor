@@ -31,24 +31,27 @@ public final class Lab14AStressResultColorsContractTest {
         assertTrue(s.contains("(res.drainMah * 3600000.0) / res.durationMs"));
     }
 
-    @Test public void recommendationIsGreenForNormalAndYellowForCaution() throws Exception {
-        String s = section();
-        assertTrue(s.contains("logLabelWarnValue(recLabel, recommendation)"));
-        assertTrue(s.contains("logLabelOkValue(recLabel, recommendation)"));
-        assertTrue(s.contains("lab14_systemLimited[0] || \"Critical\".equals(labelSafe)"));
-        assertTrue(s.contains("\"Weak\".equals(labelSafe)"));
-        assertTrue(s.contains("\"Unknown\".equals(labelSafe)"));
-        assertTrue(s.contains("calibrationDrift[0]"));
+    @Test public void recommendationIsNotDuplicatedAndIndependentCautionsRemainYellow() {
+        for (String category : new String[] {"Normal", "Weak", "Critical"}) {
+            Lab14HumanVerdict.Decision positive = Lab14HumanVerdict.evaluate(true,
+                    category, true, false, false, false, false, false, 3f, 38f);
+            Lab14HumanVerdict.Decision warning = Lab14HumanVerdict.evaluate(true,
+                    category, true, false, false, false, false, true, 3f, 38f);
+            assertEquals(Lab14HumanVerdict.Tone.POSITIVE, positive.tone);
+            assertEquals(Lab14HumanVerdict.Tone.CAUTION, warning.tone);
+        }
     }
 
-    @Test public void summaryRespectsWarningsEvenIfCategoryLooksNormal() throws Exception {
+    @Test public void singleHumanConclusionMapsAllThreeTonesWithoutParallelSummary() throws Exception {
         String s = section();
-        assertTrue(s.contains("logLabelWarnValue(summaryLabel, summary)"));
-        assertTrue(s.contains("logLabelOkValue(summaryLabel, summary)"));
-        assertTrue(s.contains("(calibrationDrift != null && calibrationDrift.length > 0 && calibrationDrift[0]))"));
-        assertTrue(s.contains("\"Excellent\".equals(labelSafe)"));
-        assertTrue(s.contains("\"Good\".equals(labelSafe)"));
-        assertTrue(s.contains("\"Normal\".equals(labelSafe)"));
-        assertTrue(s.contains("logLabelValue(summaryLabel, summary)")); // unknown fallback neutral
+        assertFalse(s.contains("logLabelWarnValue(recLabel, recommendation)"));
+        assertFalse(s.contains("logLabelOkValue(summaryLabel, summary)"));
+        assertTrue(s.contains("ONE HUMAN CONCLUSION PER RUN"));
+        assertEquals(Lab14HumanVerdict.Tone.NEUTRAL,
+                Lab14HumanVerdict.evaluate(true, "Unknown", true, false,
+                        false, false, false, false, 3f, 38f).tone);
+        assertEquals(Lab14HumanVerdict.Tone.CAUTION,
+                Lab14HumanVerdict.evaluate(true, "Excellent", true, false,
+                        false, false, true, false, 3f, 38f).tone);
     }
 }

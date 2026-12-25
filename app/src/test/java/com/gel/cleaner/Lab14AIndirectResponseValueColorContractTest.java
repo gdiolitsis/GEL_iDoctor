@@ -24,28 +24,24 @@ public final class Lab14AIndirectResponseValueColorContractTest {
         return source.substring(start, stop);
     }
 
-    @Test public void normalIndirectVoltageResponsesAreGreenAndElevatedSagWarns() throws Exception {
-        String part = region(source(),
-                "// 🔴 STRUCTURAL INTEGRITY (FINAL — SAG BASED ONLY)",
-                "// BATTERY BEHAVIOUR (FINAL SAFE)");
-        assertTrue(part.contains("if (finalSag < 0.05f)"));
-        assertTrue(part.contains("else if (finalSag < 0.12f)"));
-        assertEquals("Both small and moderate drops are classified non-warning",
-                2, part.split("logLabelOkValue\\(", -1).length - 1);
-        assertTrue(part.contains("logLabelWarnValue(\n                gr ? \"Έμμεση απόκριση τάσης\""));
-        assertTrue(part.contains("Μέτρια πτώση τάσης κατά τη δοκιμή"));
-        assertFalse(part.contains("logLabelValue(\n                gr ? \"Έμμεση απόκριση τάσης\""));
+    @Test public void assessedSagIsNotDuplicatedInEarlyProgress() throws Exception {
+        String part = region(source(), "// FAST STRESS: The sag is reported once",
+                "// PARTIAL / FULL MODE DECISION");
+        assertFalse(part.contains("Έμμεση απόκριση τάσης"));
+        assertFalse(part.contains("Πτώση τάσης υπό φορτίο"));
+        assertFalse(part.contains("logLabelOkValue("));
+        assertTrue(part.contains("lab14LogStressResult()"));
     }
 
-    @Test public void healthyBatteryBehaviorIsGreenAndWarningRemainsYellow() throws Exception {
+    @Test public void independentElectricalWarningIsEvidenceGatedAndYellow() throws Exception {
         String part = region(source(),
-                "// BATTERY BEHAVIOUR (FINAL SAFE)",
+                "// BATTERY BEHAVIOUR — retain only independent abnormal evidence.",
                 "// PARTIAL / FULL MODE DECISION");
-        assertTrue(part.contains("if (!hasSag || !validDrain || lab14_systemLimited[0])"));
-        assertTrue(part.contains("else if (res.batteryBehaviourWarning)"));
-        assertTrue(part.contains("logLabelOkValue(\n            gr ? \"Συμπεριφορά μπαταρίας\""));
-        assertTrue(part.contains("logLabelWarnValue(\n            gr ? \"Συμπεριφορά μπαταρίας\""));
-        assertFalse(part.contains("logLabelValue(\n            gr ? \"Συμπεριφορά μπαταρίας\""));
+        assertTrue(part.contains("if (res.batteryBehaviourWarning && hasSag && validDrain && !lab14_systemLimited[0])"));
+        assertTrue(part.contains("logLabelWarnValue(gr ? \"Πρόσθετη ηλεκτρική ένδειξη\""));
+        assertTrue(part.contains("Καταγράφηκε ασυνήθιστη συμπεριφορά"));
+        assertFalse(part.contains("logLabelOkValue("));
+        assertFalse(part.contains("logLabelValue("));
     }
 
     @Test public void voltageBehaviorSummaryKeepsPositiveAndWarningColors() throws Exception {

@@ -14596,6 +14596,9 @@ boolean sagValid =
 
 // Emit a single assessed sag result here, not in the early progress report.
 if (!sagValid) {
+    // Never carry an earlier category into the verdict if final sag is unavailable.
+    res.label = "Insufficient electrical data";
+    lab14LastLabel = res.label;
     logLabelValue(gr ? "Πτώση τάσης υπό φορτίο" : "Voltage sag under load",
             gr ? "Μη μετρήσιμη" : "Not measurable");
 } else {

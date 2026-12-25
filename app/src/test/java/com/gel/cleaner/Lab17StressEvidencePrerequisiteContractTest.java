@@ -97,7 +97,10 @@ public final class Lab17StressEvidencePrerequisiteContractTest {
         assertTrue(evidence.contains("Lab17CombinedConclusion.evaluateDetailed("));
         assertTrue(evidence.contains("lab14CollapseObserved"));
         assertTrue(evidence.contains("lab14Unstable"));
-        assertTrue(evidence.contains("lab14StressProxyFlag"));
+        assertTrue(evidence.contains("lab14CollapseObserved, lab14GaugeDiscrepancy, false,"));
+        assertFalse(evidence.contains("lab14StressProxyFlag"));
+        assertFalse(run.contains("getBoolean(\"lab14_swelling_risk\""));
+        assertTrue(run.contains("getBoolean(\"lab14_gauge_discrepancy_proxy\""));
         assertTrue(evidence.contains("lab14ElectricalWarning"));
         assertTrue(evidence.contains("lab14StressThermalWarning"));
         assertTrue(evidence.contains("lab14ThermalRiseValid"));
