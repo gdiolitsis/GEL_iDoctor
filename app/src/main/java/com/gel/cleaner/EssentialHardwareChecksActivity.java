@@ -86,6 +86,9 @@ public final class EssentialHardwareChecksActivity extends GELAutoActivityHook
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() { finishWithResults(); }
+        });
         greek = AppLang.isGreek(this);
         setTitle(greek ? "Lab 9 — Ζωντανοί έλεγχοι λειτουργίας" : "Lab 9 — Live functional checks");
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -507,7 +510,7 @@ public final class EssentialHardwareChecksActivity extends GELAutoActivityHook
         super.onDestroy();
     }
 
-    @Override public void onBackPressed() { finishWithResults(); }
+
 
     private void finishWithResults() {
         stopSensors(); stopGps(); stopNfc(); volumeRunning = false;

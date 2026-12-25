@@ -932,9 +932,7 @@ private boolean oldKeepScreenOn = false;
                         "GEL PRO",
                         0xFF39FF14 // neon green / black text: high contrast
                 );
-        ((com.gel.cleaner.GelButton) notNowBtn).setSupportBackgroundTintList(null);
         notNowBtn.setBackgroundTintList(null);
-        ((com.gel.cleaner.GelButton) proBtn).setSupportBackgroundTintList(null);
         proBtn.setBackgroundTintList(null);
         root.addView(proBtn);
 
@@ -1123,6 +1121,7 @@ private boolean oldKeepScreenOn = false;
 private volatile boolean lab13Running = false;
 private volatile boolean lab13MonitoringStarted = false;
 private volatile boolean lab13HadAnyConnection = false;
+private boolean lab13ConnectionEvidenceUnavailable = false;
 private volatile boolean lab13AssumedConnected = false;
 private boolean lab13LastConnected = false;
 
@@ -1261,6 +1260,14 @@ protected void attachBaseContext(Context base) {
 @Override
 protected void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
+        getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() {
+                handleDiagnosticBack();
+                setEnabled(false);
+                try { getOnBackPressedDispatcher().onBackPressed(); }
+                finally { setEnabled(true); }
+            }
+        });
 
     // ============================================================
     // REMOTE DIAGNOSTICS — CUSTOMER SIDE
@@ -2480,8 +2487,7 @@ protected void onDestroy() {
 // ============================================================
 // BACK
 // ============================================================
-@Override
-public void onBackPressed() {
+private void handleDiagnosticBack() {
 
     try {
         lab14Cancelled = true;
@@ -2493,8 +2499,6 @@ public void onBackPressed() {
         lab14CleanupUI();
 
     } catch (Throwable ignore) {}
-
-    super.onBackPressed();
 }
 
 @Override
@@ -2681,7 +2685,6 @@ GradientDrawable bg = new GradientDrawable();
 bg.setColor(0xFFE60000);  
 bg.setCornerRadius(dp(10));  
 bg.setStroke(dp(3), 0xFFFFD700);  
-((com.gel.cleaner.GelButton) b).setSupportBackgroundTintList(null);
     b.setBackgroundTintList(null);
     b.setBackground(bg);  
 
@@ -3361,6 +3364,8 @@ boolean peakOk = peak > 2500;
                 SystemClock.sleep(STEP_MS);
             }
 
+        } catch (SecurityException denied) {
+            return false; // No usable microphone evidence.
         } catch (Throwable ignore) {
 
         } finally {
@@ -3675,7 +3680,7 @@ if (tm != null) {
             s.inService =  
                     (s.serviceState == ServiceState.STATE_IN_SERVICE);  
         }  
-    } catch (Throwable ignored) {}  
+    } catch (SecurityException unavailable) { /* Evidence unavailable; retain defaults. */ } catch (Throwable ignored) {}
 
     try {  
         s.dataState = tm.getDataState();  
@@ -4387,9 +4392,7 @@ private void showLab15ConditionCheck(Runnable startAction) {
     go.setLayoutParams(lp);
 
     // Suppress theme-level tint overriding semantic dark-red/green action colors.
-    ((com.gel.cleaner.GelButton) cancel).setSupportBackgroundTintList(null);
     cancel.setBackgroundTintList(null);
-    ((com.gel.cleaner.GelButton) go).setSupportBackgroundTintList(null);
     go.setBackgroundTintList(null);
 
     row.addView(cancel);
@@ -4831,8 +4834,6 @@ RippleDrawable ripple = new RippleDrawable(
         states,  
         null  
 );  
-
-((com.gel.cleaner.GelButton) btn).setSupportBackgroundTintList(null);
 btn.setBackgroundTintList(null);
 btn.setBackground(ripple);  
 
@@ -5285,8 +5286,6 @@ private Button gelButton(Context ctx, String text, int bgColor) {
     bg.setColor(bgColor);
     bg.setCornerRadius(dp(10));
     bg.setStroke(dp(3), 0xFFFFD700);
-
-    ((com.gel.cleaner.GelButton) b).setSupportBackgroundTintList(null);
     b.setBackgroundTintList(null);
     b.setBackground(bg);
 
@@ -5422,7 +5421,6 @@ private void showUsageAccessDialog() {
     contBg.setColor(0xFF00E676);
     contBg.setCornerRadius(dp(10));
     contBg.setStroke(dp(3), 0xFFFFD700);
-    ((com.gel.cleaner.GelButton) continueBtn).setSupportBackgroundTintList(null);
     continueBtn.setBackgroundTintList(null);
     continueBtn.setBackground(contBg);
 
@@ -5438,7 +5436,6 @@ private void showUsageAccessDialog() {
     skipBg.setColor(0xFFE60000); // vivid red / white text
     skipBg.setCornerRadius(dp(10));
     skipBg.setStroke(dp(3), 0xFFFFD700);
-    ((com.gel.cleaner.GelButton) skipBtn).setSupportBackgroundTintList(null);
     skipBtn.setBackgroundTintList(null);
     skipBtn.setBackground(skipBg);
 
@@ -6144,11 +6141,11 @@ MicDiagnosticEngine.Result r =
 // Stop immediately after the 1800 ms mic recording (not after report formatting).
 tg.stopTone();
 
-if (r == null) {
-    logLabelErrorValue(
+if (r == null || !r.audioRecordStarted) {
+    logLabelValue(
             gr ? "Μικρόφωνο" : "Mic",
-            gr ? "Δεν καταγράφηκαν δεδομένα"
-               : "No data captured"
+            gr ? "ΔΕΝ ΜΕΤΡΗΘΗΚΕ — μη διαθέσιμη ακουστική δειγματοληψία"
+               : "NOT MEASURED — acoustic capture unavailable"
     );
     return;
 }
@@ -6440,6 +6437,8 @@ tg = new ToneGenerator(AudioManager.STREAM_MUSIC, 90);
                         }
                     }
                 }
+            } catch (SecurityException denied) {
+                // No microphone evidence. Preserve the speaker-only fallback below.
             } finally {
                 if (!playbackAttempted) {
                     // A denied/unavailable mic must not suppress the speaker test.
@@ -7272,6 +7271,8 @@ try {
             capturedBytes += read;
         }
     }
+} catch (SecurityException denied) {
+    capturedBytes = 0L; // No valid confirmation if access is revoked.
 } finally {
     if (recorder != null) {
         try { recorder.stop(); } catch (Throwable ignore) {}
@@ -10024,6 +10025,9 @@ s.cm.openCamera(s.camId, new CameraDevice.StateCallback() {
 
 }, new Handler(Looper.getMainLooper()));
 
+} catch (SecurityException denied) {
+    logLabelValue("Camera2", gr ? "Μη διαθέσιμη πρόσβαση κάμερας" : "Camera access unavailable");
+    onFail.run();
 } catch (Throwable t) {
     logLabelErrorValue(
             "Camera2",
@@ -12652,6 +12656,7 @@ private void lab13BluetoothConnectivityCheck() {
     lab13Running = false;
     lab13MonitoringStarted = false;
     lab13HadAnyConnection = false;
+    lab13ConnectionEvidenceUnavailable = false;
     lab13AssumedConnected = false;
 
     lab13DisconnectEvents = 0;
@@ -12931,19 +12936,9 @@ private void runLab13BluetoothCheckCore() {
 
             for (BluetoothDevice d : bonded) {
 
-                String name = gr ? "Χωρίς όνομα" : "Unnamed";
-                String addr = gr ? "χωρίς-mac" : "no-mac";
                 String typeStr = gr ? "Άγνωστο" : "Unknown";
 
                 if (d != null) {
-                    try {
-                        if (d.getName() != null) name = d.getName();
-                    } catch (Throwable ignore) {}
-
-                    try {
-                        if (d.getAddress() != null) addr = d.getAddress();
-                    } catch (Throwable ignore) {}
-
                     try {
                         int type = d.getType();
                         typeStr =
@@ -12951,7 +12946,7 @@ private void runLab13BluetoothCheckCore() {
                                 type == BluetoothDevice.DEVICE_TYPE_LE ? "LE" :
                                 type == BluetoothDevice.DEVICE_TYPE_DUAL ? (gr ? "Διπλό" : "Dual") :
                                 (gr ? "Άγνωστο" : "Unknown");
-                    } catch (Throwable ignore) {}
+                    } catch (SecurityException unavailable) { /* Type unavailable. */ } catch (Throwable ignore) {}
                 }
 
                 // Paired-device identifiers are not exported to reports or logs.
@@ -12959,6 +12954,9 @@ private void runLab13BluetoothCheckCore() {
             }
         }
 
+    } catch (SecurityException denied) {
+        logLabelValue(gr ? "Συζευγμένες συσκευές" : "Paired devices",
+                gr ? "Μη διαθέσιμη πρόσβαση" : "Access unavailable");
     } catch (Throwable e) {
 
         logWarn(gr
@@ -12999,6 +12997,7 @@ private void runLab13BluetoothCheckCore() {
     lab13StartMs = 0L;
 
     lab13HadAnyConnection = false;
+    lab13ConnectionEvidenceUnavailable = false;
     lab13LastConnected = false;
 
     lab13DisconnectEvents = 0;
@@ -13186,6 +13185,7 @@ new Handler(Looper.getMainLooper()).postDelayed(() -> {
     // ------------------------------------------------------------
     lab13MonitoringStarted = false;
     lab13HadAnyConnection = false;
+    lab13ConnectionEvidenceUnavailable = false;
     lab13LastConnected = false;
 
 // ------------------------------------------------------------
@@ -13207,7 +13207,12 @@ if (Build.VERSION.SDK_INT >= 31) {
 // ------------------------------------------------------------
 // SNAPSHOT CHECK — already connected device (AFTER UI READY)
 // ------------------------------------------------------------
-if (lab13IsAnyExternalConnected()) {
+boolean externalConnected = lab13IsAnyExternalConnected();
+if (lab13ConnectionEvidenceUnavailable) {
+    lab13FinishAndReport(false);
+    return;
+}
+if (externalConnected) {
 
     lab13HadAnyConnection = true;
 
@@ -13260,6 +13265,10 @@ private void startLab13Monitor60s() {
     lab13ReconnectEvents = 0;
 
     boolean connectedNow = lab13IsAnyExternalConnected();
+    if (lab13ConnectionEvidenceUnavailable) {
+        lab13FinishAndReport(false);
+        return;
+    }
 
     // ------------------------------------------------------------
     // HARD SYNC — receiver + snapshot (INITIAL)
@@ -13310,6 +13319,10 @@ private void startLab13Monitor60s() {
             } catch (Throwable ignore) {}
 
             boolean connected = lab13IsAnyExternalConnected();
+            if (lab13ConnectionEvidenceUnavailable) {
+                lab13FinishAndReport(false);
+                return;
+            }
 
             // ------------------------------------------------------------
             // HARD SYNC — receiver + snapshot (EACH TICK)
@@ -13438,11 +13451,13 @@ private boolean lab13IsAnyExternalConnected() {
 
     try {
         return lab13Ba.getProfileConnectionState(BluetoothProfile.A2DP)
-                    == BluetoothProfile.STATE_CONNECTED
+                    == BluetoothAdapter.STATE_CONNECTED
             || lab13Ba.getProfileConnectionState(BluetoothProfile.HEADSET)
-                    == BluetoothProfile.STATE_CONNECTED
+                    == BluetoothAdapter.STATE_CONNECTED
             || lab13Ba.getProfileConnectionState(BluetoothProfile.GATT)
-                    == BluetoothProfile.STATE_CONNECTED;
+                    == BluetoothAdapter.STATE_CONNECTED;
+    } catch (SecurityException unavailable) {
+        lab13ConnectionEvidenceUnavailable = true;
     } catch (Throwable ignore) {}
 
     return false;
@@ -13480,6 +13495,16 @@ private void lab13FinishAndReport(boolean adapterStable) {
     lab13Dialog = null;
 
     try { unregisterReceiver(lab13BtReceiver); } catch (Throwable ignore) {}
+
+    if (lab13ConnectionEvidenceUnavailable) {
+        logLabelValue(gr ? "Εξωτερική συσκευή Bluetooth" : "External Bluetooth device",
+                gr ? "ΔΕΝ ΕΛΕΓΧΘΗΚΕ — η πρόσβαση δεν είναι διαθέσιμη"
+                   : "NOT TESTED — access unavailable");
+        logInfo(gr ? "Η παρακολούθηση σταμάτησε χωρίς συμπέρασμα σταθερότητας."
+                   : "Monitoring stopped without a stability verdict.");
+        enableSingleExportButton();
+        return;
+    }
 
     // ------------------------------------------------------------
     // NO EXTERNAL DEVICE
@@ -23366,7 +23391,6 @@ private void promptRestoreNormalMode() {
     noBtn.setText(gr ? "ΟΧΙ" : "NO");
     noBtn.setTextColor(Color.WHITE);
     noBtn.setTypeface(null, Typeface.BOLD);
-    ((com.gel.cleaner.GelButton) noBtn).setSupportBackgroundTintList(null);
     noBtn.setBackgroundTintList(null);
     noBtn.setAllCaps(false);
 
@@ -23388,7 +23412,6 @@ private void promptRestoreNormalMode() {
     yesBtn.setText(gr ? "ΝΑΙ" : "YES");
     yesBtn.setTextColor(Color.BLACK);
     yesBtn.setTypeface(null, Typeface.BOLD);
-    ((com.gel.cleaner.GelButton) yesBtn).setSupportBackgroundTintList(null);
     yesBtn.setBackgroundTintList(null);
     yesBtn.setAllCaps(false);
 
@@ -23546,7 +23569,6 @@ private void showAirplaneModePrompt() {
     noBtn.setText(gr?"ΟΧΙ":"NO");
     noBtn.setTextColor(Color.WHITE);
     noBtn.setTypeface(null, Typeface.BOLD);
-    ((com.gel.cleaner.GelButton) noBtn).setSupportBackgroundTintList(null);
     noBtn.setBackgroundTintList(null);
     noBtn.setAllCaps(false);
 
@@ -23565,7 +23587,6 @@ private void showAirplaneModePrompt() {
     yesBtn.setText(gr?"ΝΑΙ":"YES");
     yesBtn.setTextColor(Color.BLACK);
     yesBtn.setTypeface(null, Typeface.BOLD);
-    ((com.gel.cleaner.GelButton) yesBtn).setSupportBackgroundTintList(null);
     yesBtn.setBackgroundTintList(null);
     yesBtn.setAllCaps(false);
 
@@ -24461,7 +24482,6 @@ GradientDrawable exitBg = new GradientDrawable();
 exitBg.setColor(0xFFE60000);          // vivid red / white text
 exitBg.setCornerRadius(dp(10));
 exitBg.setStroke(dp(3), 0xFFFFD700);  // gold border
-((com.gel.cleaner.GelButton) exitBtn).setSupportBackgroundTintList(null);
 exitBtn.setBackgroundTintList(null);
 exitBtn.setBackground(exitBg);
 
@@ -26727,7 +26747,6 @@ private void lab17_showPopup(String titleText, String msgText) {
             gr ? "Έξοδος" : "Exit",
             0xFFE60000
     );
-    ((com.gel.cleaner.GelButton) exit).setSupportBackgroundTintList(null);
     exit.setBackgroundTintList(null);
 
     LinearLayout.LayoutParams lpExit =
@@ -29194,7 +29213,7 @@ private void lab25CrashHistory() {
             long since = 0;
             int scanned = 0;
             while (true) {
-                DropBoxManager.Entry entry = dropbox.getNextEntry(tag, since);
+                DropBoxManager.Entry entry = readGrantedDropBoxEntry(dropbox, tag, since, allowed);
                 if (entry == null) {
                     complete = true;
                     break;
@@ -29215,6 +29234,8 @@ private void lab25CrashHistory() {
                     entry.close();
                 }
             }
+        } catch (SecurityException denied) {
+            // Permission may be revoked; leave coverage incomplete.
         } catch (RuntimeException unavailable) {
             // Restricted data is not a measured healthy zero.
         }
@@ -29265,6 +29286,16 @@ private void lab25CrashHistory() {
     logLine();
 } // END lab25CrashHistory()
 
+
+// READ_LOGS or READ_DROPBOX_DATA + usage app-op is checked above. These
+// privileged grants are optional and deliberately not requested in the manifest.
+// Lint cannot represent that alternative permission/app-op gate.
+@android.annotation.SuppressLint("MissingPermission")
+private static DropBoxManager.Entry readGrantedDropBoxEntry(
+        DropBoxManager dropbox, String tag, long since, boolean allowed) {
+    if (!allowed) throw new SecurityException("DropBox access unavailable");
+    return dropbox.getNextEntry(tag, since);
+}
 
 private java.util.Set<String> lab25DefaultRoles() {
     java.util.Set<String> found = new java.util.HashSet<>();

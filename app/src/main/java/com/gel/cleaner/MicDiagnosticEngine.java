@@ -203,6 +203,8 @@ public final class MicDiagnosticEngine {
                     note
             );
 
+        } catch (SecurityException denied) {
+            return errorResult(micType, "Microphone permission unavailable");
         } catch (Throwable t) {
             return errorResult(micType,
                     "Mic exception: " + t.getClass().getSimpleName());

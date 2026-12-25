@@ -1022,10 +1022,9 @@ public class ServiceReportActivity extends GELAutoActivityHook {
                     | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
 
             try {
-                getContentResolver().takePersistableUriPermission(
-                        uri,
-                        flags & Intent.FLAG_GRANT_READ_URI_PERMISSION
-                );
+                if ((flags & Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0) {
+                    getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                }
             } catch (Throwable ignore) {}
 
             getSharedPreferences(PRO_PROFILE_PREFS, MODE_PRIVATE)
@@ -1759,7 +1758,6 @@ public class ServiceReportActivity extends GELAutoActivityHook {
         bg.setColor(bgColor);
         bg.setCornerRadius(dp(10));
         bg.setStroke(dp(3), 0xFFFFD700);
-        ((GelButton) b).setSupportBackgroundTintList(null);
         b.setBackgroundTintList(null);
         b.setBackground(bg);
 
@@ -2654,6 +2652,9 @@ private static Integer pdfValuePrintColor(String screenColor) {
     
     private Uri savePdfToDownloads(String fileName, byte[] data) throws Exception {
 
+    if (android.os.Build.VERSION.SDK_INT < 29)
+        return saveLegacyPdfToDownloads(fileName, data);
+
     ContentValues values = new ContentValues();
     values.put(MediaStore.Downloads.DISPLAY_NAME, fileName);
     values.put(MediaStore.Downloads.MIME_TYPE, "application/pdf");
@@ -2696,6 +2697,37 @@ private static Integer pdfValuePrintColor(String screenColor) {
         );
     } catch (Throwable ignore) {}
 
+    return uri;
+}
+
+/** Legacy external MediaStore index; no API 29 Downloads collection on API 26–28. */
+private Uri saveLegacyPdfToDownloads(String fileName, byte[] data) throws Exception {
+    if (checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            != android.content.pm.PackageManager.PERMISSION_GRANTED)
+        throw new SecurityException("Storage permission unavailable");
+    File directory = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+    if (!directory.exists() && !directory.mkdirs())
+        throw new java.io.IOException("Downloads unavailable");
+    File file = new File(directory, fileName);
+    int suffix = 1;
+    while (file.exists() && suffix <= 1000)
+        file = new File(directory, fileName.replaceFirst("[.]pdf$", "") + "_" + suffix++ + ".pdf");
+    if (file.exists()) throw new java.io.IOException("No available download filename");
+    ContentValues values = new ContentValues();
+    values.put(MediaStore.MediaColumns.DATA, file.getAbsolutePath());
+    values.put(MediaStore.MediaColumns.DISPLAY_NAME, file.getName());
+    values.put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf");
+    ContentResolver resolver = getContentResolver();
+    Uri uri = resolver.insert(MediaStore.Files.getContentUri("external"), values);
+    if (uri == null) throw new java.io.IOException("MediaStore insert failed");
+    try (OutputStream out = resolver.openOutputStream(uri)) {
+        if (out == null) throw new java.io.IOException("Could not open PDF download");
+        out.write(data);
+    } catch (Exception failure) {
+        try { resolver.delete(uri, null, null); }
+        catch (RuntimeException cleanupFailure) { failure.addSuppressed(cleanupFailure); }
+        throw failure;
+    }
     return uri;
 }
 

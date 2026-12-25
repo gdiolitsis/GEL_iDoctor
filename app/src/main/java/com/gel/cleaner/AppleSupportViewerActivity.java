@@ -80,7 +80,7 @@ public final class AppleSupportViewerActivity extends GELAutoActivityHook {
         back.setSingleLine(false);
         back.setHorizontallyScrolling(false);
         back.setEllipsize(null);
-        back.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_HIGH_QUALITY);
+        back.setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_HIGH_QUALITY);
         back.setIncludeFontPadding(true);
         back.setPadding(dp(10), dp(10), dp(10), dp(10));
         // Minimum touch target only; actual height grows to fit scaled text.

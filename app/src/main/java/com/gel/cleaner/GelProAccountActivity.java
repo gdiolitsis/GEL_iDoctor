@@ -136,7 +136,7 @@ public final class GelProAccountActivity extends GELAutoActivityHook {
     private void action(LinearLayout box, String title, Runnable action) {
         GelButton button = new GelButton(this); button.setText(title); button.setAllCaps(false);
         button.setTextColor(Color.WHITE); button.setTextSize(16);
-        button.setSupportBackgroundTintList(null); button.setBackgroundTintList(null);
+        button.setBackgroundTintList(null);
         android.graphics.drawable.GradientDrawable background = new android.graphics.drawable.GradientDrawable();
         background.setColor(0xFF101010);
         background.setCornerRadius(12 * getResources().getDisplayMetrics().density);

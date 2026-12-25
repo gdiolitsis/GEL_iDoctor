@@ -808,7 +808,7 @@ private static final class RemoteCollector extends android.content.ContextWrappe
                     s.serviceState = ss.getState();
                     s.inService = (s.serviceState == ServiceState.STATE_IN_SERVICE);
                 }
-            } catch (Throwable ignore) {}
+            } catch (SecurityException unavailable) { /* Evidence unavailable; retain defaults. */ } catch (Throwable ignore) {}
 
             try {
                 s.dataState = tm.getDataState();
@@ -2925,7 +2925,7 @@ private static final class RemoteCollector extends android.content.ContextWrappe
             data.put("5G (NR) Active",
                     (net == TelephonyManager.NETWORK_TYPE_NR) ? "Yes" : "No");
 
-        } catch (Throwable ignore) {}
+        } catch (SecurityException unavailable) { /* Evidence unavailable; retain defaults. */ } catch (Throwable ignore) {}
 
         // ------------------------------------------------------------
         // CARRIER / COUNTRY / OPERATOR
@@ -2954,14 +2954,14 @@ private static final class RemoteCollector extends android.content.ContextWrappe
         // SIGNAL STRENGTH
         // ------------------------------------------------------------
         try {
-            if (tm != null) {
+            if (tm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 SignalStrength ss = tm.getSignalStrength();
                 if (ss != null) {
                     data.put("Signal Strength",
                             ss.getLevel() + "/4");
                 }
             }
-        } catch (Throwable ignore) {}
+        } catch (SecurityException unavailable) { /* Evidence unavailable; retain defaults. */ } catch (Throwable ignore) {}
 
         // ------------------------------------------------------------
         // ROAMING
@@ -2978,7 +2978,7 @@ private static final class RemoteCollector extends android.content.ContextWrappe
         List<SubscriptionInfo> subs = null;
 
         if (sm != null) {
-            try { subs = sm.getActiveSubscriptionInfoList(); } catch (Throwable ignore) {}
+            try { subs = sm.getActiveSubscriptionInfoList(); } catch (SecurityException unavailable) { /* Evidence unavailable; retain defaults. */ } catch (Throwable ignore) {}
         }
 
         if ((subs == null || subs.isEmpty()) && sm != null) {
@@ -2993,7 +2993,7 @@ private static final class RemoteCollector extends android.content.ContextWrappe
             try {
                 SubscriptionManager alt = SubscriptionManager.from(this);
                 if (alt != null) subs = alt.getActiveSubscriptionInfoList();
-            } catch (Throwable ignore) {}
+            } catch (SecurityException unavailable) { /* Evidence unavailable; retain defaults. */ } catch (Throwable ignore) {}
         }
 
         List<SimpleSimEntry> simpleList = new ArrayList<>();
@@ -3605,7 +3605,7 @@ private TelephonySnapshot getTelephonySnapshot() {
                 s.serviceState = ss.getState();
                 s.inService = (s.serviceState == ServiceState.STATE_IN_SERVICE);
             }
-        } catch (Throwable ignore) {}
+        } catch (SecurityException unavailable) { /* Evidence unavailable; retain defaults. */ } catch (Throwable ignore) {}
 
         try {
             s.dataState = tm.getDataState();
@@ -6258,7 +6258,7 @@ private String buildModemInfo() {
         data.put("5G (NR) Active",
                 (net == TelephonyManager.NETWORK_TYPE_NR) ? "Yes" : "No");
 
-    } catch (Throwable ignore) {}
+    } catch (SecurityException unavailable) { /* Evidence unavailable; retain defaults. */ } catch (Throwable ignore) {}
 
     // ------------------------------------------------------------
     // CARRIER / COUNTRY / OPERATOR
@@ -6287,14 +6287,14 @@ private String buildModemInfo() {
     // SIGNAL STRENGTH
     // ------------------------------------------------------------
     try {
-        if (tm != null) {
+        if (tm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             SignalStrength ss = tm.getSignalStrength();
             if (ss != null) {
                 data.put("Signal Strength",
                         ss.getLevel() + "/4");
             }
         }
-    } catch (Throwable ignore) {}
+    } catch (SecurityException unavailable) { /* Evidence unavailable; retain defaults. */ } catch (Throwable ignore) {}
 
     // ------------------------------------------------------------
     // ROAMING
@@ -6311,7 +6311,7 @@ try {
     List<SubscriptionInfo> subs = null;
 
     if (sm != null) {
-        try { subs = sm.getActiveSubscriptionInfoList(); } catch (Throwable ignore) {}
+        try { subs = sm.getActiveSubscriptionInfoList(); } catch (SecurityException unavailable) { /* Evidence unavailable; retain defaults. */ } catch (Throwable ignore) {}
     }
 
     if ((subs == null || subs.isEmpty()) && sm != null) {
@@ -6326,7 +6326,7 @@ try {
         try {
             SubscriptionManager alt = SubscriptionManager.from(this);
             if (alt != null) subs = alt.getActiveSubscriptionInfoList();
-        } catch (Throwable ignore) {}
+        } catch (SecurityException unavailable) { /* Evidence unavailable; retain defaults. */ } catch (Throwable ignore) {}
     }
 
     List<SimpleSimEntry> simpleList = new ArrayList<>();

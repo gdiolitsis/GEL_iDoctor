@@ -1363,10 +1363,10 @@ public static AppleDeviceSpec get(String modelName) {
         return MAP.get("ipad air m1");
 
     if (m.contains("ipad pro") && m.contains("13") && m.contains("m4"))
-    return MAP.get("ipad pro 13 m4");
+        return MAP.get("ipad pro 13 m4");
 
     if (m.contains("ipad pro") && m.contains("11") && m.contains("m4"))
-    return MAP.get("ipad pro 11 m4");
+        return MAP.get("ipad pro 11 m4");
 
     // iPad mini
     if (m.equals("ipad mini 6"))

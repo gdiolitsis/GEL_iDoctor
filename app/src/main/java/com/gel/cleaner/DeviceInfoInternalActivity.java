@@ -104,7 +104,7 @@ public class DeviceInfoInternalActivity extends GELAutoActivityHook
         TextView txtVulkanContent       = findViewById(R.id.txtVulkanContent);
         TextView txtRamContent          = findViewById(R.id.txtRamContent);
         TextView txtStorageContent      = findViewById(R.id.txtStorageContent);
-        TextView txtConnectivityContent = findViewById(R.id.txtConnectivityContent);
+
 
         // ICONS
         TextView iconSystem       = findViewById(R.id.iconSystemToggle);
@@ -115,17 +115,17 @@ public class DeviceInfoInternalActivity extends GELAutoActivityHook
         TextView iconVulkan       = findViewById(R.id.iconVulkanToggle);
         TextView iconRam          = findViewById(R.id.iconRamToggle);
         TextView iconStorage      = findViewById(R.id.iconStorageToggle);
-        TextView iconConnectivity = findViewById(R.id.iconConnectivityToggle);
+
 
         allContents = new TextView[]{
                 txtSystemContent, txtAndroidContent, txtCpuContent, txtGpuContent,
                 txtThermalContent, txtVulkanContent, txtRamContent,
-                txtStorageContent, txtConnectivityContent
+                txtStorageContent
         };
 
         allIcons = new TextView[]{
                 iconSystem, iconAndroid, iconCpu, iconGpu, iconThermal,
-                iconVulkan, iconRam, iconStorage, iconConnectivity
+                iconVulkan, iconRam, iconStorage
         };
 
         // CONTENT BUILD
@@ -154,9 +154,6 @@ public class DeviceInfoInternalActivity extends GELAutoActivityHook
             if (txtStorageContent != null) {
                 setNeonSectionText(txtStorageContent, buildStorageInfo());
             }
-            if (txtConnectivityContent != null) {
-                setNeonSectionText(txtConnectivityContent, buildConnectivityInfo());
-            }
 
             // LOCAL EXPANDERS
             setupSection(findViewById(R.id.headerSystem), txtSystemContent, iconSystem);
@@ -167,7 +164,6 @@ public class DeviceInfoInternalActivity extends GELAutoActivityHook
             setupSection(findViewById(R.id.headerVulkan), txtVulkanContent, iconVulkan);
             setupSection(findViewById(R.id.headerRam), txtRamContent, iconRam);
             setupSection(findViewById(R.id.headerStorage), txtStorageContent, iconStorage);
-            setupSection(findViewById(R.id.headerConnectivity), txtConnectivityContent, iconConnectivity);
         } else {
             // REMOTE EXPANDERS — each section is read on demand from the customer device.
             setRemotePlaceholder(txtSystemContent);
@@ -178,7 +174,6 @@ public class DeviceInfoInternalActivity extends GELAutoActivityHook
             setRemotePlaceholder(txtVulkanContent);
             setRemotePlaceholder(txtRamContent);
             setRemotePlaceholder(txtStorageContent);
-            setRemotePlaceholder(txtConnectivityContent);
 
             setupRemoteSection(findViewById(R.id.headerSystem), txtSystemContent, iconSystem, "SYSTEM");
             setupRemoteSection(findViewById(R.id.headerAndroid), txtAndroidContent, iconAndroid, "ANDROID");
@@ -188,7 +183,6 @@ public class DeviceInfoInternalActivity extends GELAutoActivityHook
             setupRemoteSection(findViewById(R.id.headerVulkan), txtVulkanContent, iconVulkan, "VULKAN");
             setupRemoteSection(findViewById(R.id.headerRam), txtRamContent, iconRam, "RAM");
             setupRemoteSection(findViewById(R.id.headerStorage), txtStorageContent, iconStorage, "STORAGE");
-            setupRemoteSection(findViewById(R.id.headerConnectivity), txtConnectivityContent, iconConnectivity, "CONNECTIVITY");
         }
     }
 

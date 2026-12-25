@@ -79,14 +79,18 @@ public class OptimizerMiniScheduler extends Worker {
             PendingIntent open = PendingIntent.getActivity(ctx, id,
                     new Intent(ctx, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                    != android.content.pm.PackageManager.PERMISSION_GRANTED) return;
             NotificationManagerCompat.from(ctx).notify(id, new NotificationCompat.Builder(ctx, "gel_mini_health")
                     .setSmallIcon(android.R.drawable.stat_notify_more)
                     .setContentTitle(gr ? "GEL iDoctor: Ένδειξη Mini Check" : "GEL iDoctor: Mini Check finding")
                     .setContentText(body).setStyle(new NotificationCompat.BigTextStyle().bigText(body))
                     .setContentIntent(open).setAutoCancel(true).build());
             sp.edit().putInt(prefix + "_level", level).putLong(prefix + "_notified", now).apply();
-        } catch (RuntimeException ignored) {
+        } catch (SecurityException denied) {
             // Permission denied: do not consume the cooldown.
+        } catch (RuntimeException ignored) {
+            // Unavailable: do not consume the cooldown.
         }
     }
 }

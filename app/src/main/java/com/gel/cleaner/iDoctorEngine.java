@@ -1468,7 +1468,7 @@ if (!out.battery.valid) {
                     s.serviceState = ss.getState();
                     s.inService = (s.serviceState == ServiceState.STATE_IN_SERVICE);
                 }
-            } catch (Throwable ignore) { }
+            } catch (SecurityException unavailable) { /* Evidence unavailable; retain defaults. */ } catch (Throwable ignore) { }
 
             try {
                 s.dataState = tm.getDataState();
@@ -1495,7 +1495,7 @@ if (!out.battery.valid) {
                 int net = tm.getDataNetworkType();
                 s.nr5gActive = (net == TelephonyManager.NETWORK_TYPE_NR);
                 s.dataNetwork = describeNetworkType(net);
-            } catch (Throwable ignore) { }
+            } catch (SecurityException unavailable) { /* Evidence unavailable; retain defaults. */ } catch (Throwable ignore) { }
 
             try {
                 s.carrier = safeNonEmpty(tm.getNetworkOperatorName(), "Unknown");
@@ -1504,9 +1504,11 @@ if (!out.battery.valid) {
             } catch (Throwable ignore) { }
 
             try {
-                SignalStrength ss = tm.getSignalStrength();
-                if (ss != null) s.signalLevel = ss.getLevel();
-            } catch (Throwable ignore) { }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    SignalStrength ss = tm.getSignalStrength();
+                    if (ss != null) s.signalLevel = ss.getLevel();
+                }
+            } catch (SecurityException unavailable) { /* Evidence unavailable; retain defaults. */ } catch (Throwable ignore) { }
 
             try {
                 s.roaming = tm.isNetworkRoaming();
@@ -1518,7 +1520,7 @@ if (!out.battery.valid) {
             if (sm != null) {
                 try {
                     subs = sm.getActiveSubscriptionInfoList();
-                } catch (Throwable ignore) { }
+                } catch (SecurityException unavailable) { /* Evidence unavailable; retain defaults. */ } catch (Throwable ignore) { }
             }
 
             if (subs != null) {

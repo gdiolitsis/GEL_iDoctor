@@ -70,6 +70,9 @@ public class DisplayProTestActivity extends GELAutoActivityHook {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() { safeCancel(); }
+        });
 
         activityAlive = true;
 
@@ -104,10 +107,7 @@ public class DisplayProTestActivity extends GELAutoActivityHook {
         finish();
     }
 
-@Override
-public void onBackPressed() {
-    safeCancel();
-}
+
 
     @Override
     protected void onPause() {

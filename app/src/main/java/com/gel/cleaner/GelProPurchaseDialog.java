@@ -55,7 +55,6 @@ public final class GelProPurchaseDialog {
         button.setTextColor(Color.WHITE);
         button.setTextSize(16);
         button.setTypeface(null, android.graphics.Typeface.BOLD);
-        button.setSupportBackgroundTintList(null);
         button.setBackgroundTintList(null);
         android.graphics.drawable.GradientDrawable background = new android.graphics.drawable.GradientDrawable();
         background.setColor(0xFF101010);

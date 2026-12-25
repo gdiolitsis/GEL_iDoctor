@@ -5,7 +5,14 @@
     <!-- ============================================================
          STORAGE / FILE SYSTEM
          ============================================================ -->
-    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>
+    <!-- Full installed-app inventory is a core diagnostic feature (including
+         non-launcher and dormant apps). Scoped queries cannot preserve this
+         coverage. Acknowledge this one generic lint finding only; Google Play
+         permission declaration/approval remains a separate release gate.
+         See docs/qa/PACKAGE_VISIBILITY_RELEASE_GATE_20261225.md. -->
+    <uses-permission
+        android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission"/>
 
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"

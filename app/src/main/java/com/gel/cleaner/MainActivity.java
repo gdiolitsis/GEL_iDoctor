@@ -1690,7 +1690,7 @@ protected void onPause() {
 }
 
 private void hardRestart() {
-    Intent i = getIntent();
+    Intent i = new Intent(MainActivity.this, MainActivity.class);
     i.putExtra("force_welcome", true);
     finish();
     startActivity(i);
@@ -1998,7 +1998,7 @@ langSpinner.setOnItemSelectedListener(
                     try { AppTTS.stop(); } catch (Throwable ignore) {}
 
                     // 🔥 Hard restart activity + force reopen welcome
-                    Intent i = getIntent();
+                    Intent i = new Intent(MainActivity.this, MainActivity.class);
                     i.putExtra("force_welcome", true);
 
                     finish();
@@ -2449,7 +2449,7 @@ private void changeLang(String code) {
 
     LocaleHelper.set(this, code);
 
-    Intent i = getIntent();
+    Intent i = new Intent(MainActivity.this, MainActivity.class);
     i.putExtra("skip_welcome_once", true);
 
     finish();
@@ -2799,9 +2799,9 @@ root.addView(ipadBtn);
 
 b.setView(root);
 AlertDialog d = b.create();
-if (d.getWindow() != null)
-d.getWindow().setBackgroundDrawable(
-new ColorDrawable(Color.TRANSPARENT));
+if (d.getWindow() != null) {
+    d.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+}
 
 // --------------------------------------------
 // SHOW
@@ -2984,9 +2984,9 @@ b.setView(root);
 AlertDialog d = b.create();
 addAppleReferenceAction(root, AppLang.isGreek(this) ? "ΕΞΟΔΟΣ" : "EXIT",
         true, d::dismiss);
-if (d.getWindow() != null)
-d.getWindow().setBackgroundDrawable(
-new ColorDrawable(Color.TRANSPARENT));
+if (d.getWindow() != null) {
+    d.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+}
 
 d.show();
 
@@ -3447,8 +3447,9 @@ httpTest.setPackage(pkg);
 List < ResolveInfo > httpHandlers =
 pm.queryIntentActivities(httpTest, 0);
 
-if (httpHandlers == null || httpHandlers.isEmpty())
-continue;
+if (httpHandlers == null || httpHandlers.isEmpty()) {
+    continue;
+}
 
 apps.put(label.toString(), pkg);
 }
