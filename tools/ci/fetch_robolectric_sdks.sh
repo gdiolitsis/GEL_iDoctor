@@ -5,14 +5,16 @@
 set -euo pipefail
 out="${1:?Usage: fetch_robolectric_sdks.sh OUTPUT_DIRECTORY}"
 mkdir -p "$out"
-base=https://repo.maven.apache.org/maven2/org/robolectric/android-all-instrumented
+# The Google-hosted Maven Central mirror is already the repository used by
+# Robolectric in app/build.gradle; the bytes must match the pinned digests.
+base=https://maven-central.storage-download.googleapis.com/maven2/org/robolectric/android-all-instrumented
 while read -r version digest; do
   file="android-all-instrumented-$version.jar"
   if [[ ! -f "$out/$file" ]] || ! printf '%s  %s\n' "$digest" "$out/$file" | sha512sum --check --status; then
     tmp="$out/$file.part"
     rm -f "$tmp"
     curl --fail --location --silent --show-error --connect-timeout 15 --max-time 180 \
-      --retry 2 --retry-max-time 240 "$base/$version/$file" --output "$tmp"
+      --retry 2 --retry-max-time 240 --retry-all-errors "$base/$version/$file" --output "$tmp"
     printf '%s  %s\n' "$digest" "$tmp" | sha512sum --check
     mv "$tmp" "$out/$file"
   fi
