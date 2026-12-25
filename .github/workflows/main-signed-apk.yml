@@ -208,7 +208,8 @@ jobs:
           "$tools/zipalign" -c -P 16 -v 4 "$apk" > "$out/APK_ALIGNMENT.txt"
           "$tools/aapt2" dump badging "$apk" > "$out/APK_BADGING.txt"
           grep -F "package: name='com.gel.iDoctor' versionCode='$GEL_VERSION_CODE' versionName='$GEL_VERSION_NAME'" "$out/APK_BADGING.txt"
-          grep -Fx "sdkVersion:'26'" "$out/APK_BADGING.txt"
+          # AAPT2 renamed sdkVersion to minSdkVersion in 2023 (AOSP d228691c8c4e).
+          grep -Fx "minSdkVersion:'26'" "$out/APK_BADGING.txt"
           grep -Fx "targetSdkVersion:'36'" "$out/APK_BADGING.txt"
           jarsigner -keystore "$ks" -storepass:env KEYSTORE_PASSWORD -keypass:env KEY_ALIAS_PASSWORD \
             -signedjar "$aab" app/build/outputs/bundle/release/app-release.aab "$KEY_ALIAS"
@@ -219,7 +220,7 @@ jobs:
           test "$actual_aab" = "$expected"
           java -jar "$RUNNER_TEMP/bundletool.jar" validate --bundle="$aab" | tee "$out/BUNDLETOOL_VALIDATE.txt"
           java -jar "$RUNNER_TEMP/bundletool.jar" dump manifest --bundle="$aab" > "$out/AAB_MANIFEST.xml"
-          python3 tools/ci/verify_release_manifest.py "$out/AAB_MANIFEST.xml" "$GEL_VERSION_CODE" "$GEL_VERSION_NAME"
+          python3 tools/ci/verify_release_manifest.py "$out/AAB_MANIFEST.xml" "$GEL_VERSION_CODE" "$GEL_VERSION_NAME" 26 36
           python3 scripts/check_release_native_alignment.py "$apk" "$aab" | tee "$out/NATIVE_16KB.txt"
           (cd "$out"; sha256sum *.apk *.aab > SHA256SUMS.txt)
           printf '%s\n' "$expected" > "$out/SIGNER_SHA256.txt"
@@ -237,6 +238,12 @@ jobs:
             ${{ runner.temp }}/gel-release-evidence/
             app/build/test-results/testDebugUnitTest/
             app/build/reports/lint-results-release.*
+            ${{ runner.temp }}/GEL_iDoctor_release/APK_BADGING.txt
+            ${{ runner.temp }}/GEL_iDoctor_release/APK_ALIGNMENT.txt
+            ${{ runner.temp }}/GEL_iDoctor_release/APK_SIGNATURE.txt
+            ${{ runner.temp }}/GEL_iDoctor_release/AAB_SIGNATURE.txt
+            ${{ runner.temp }}/GEL_iDoctor_release/AAB_MANIFEST.xml
+            ${{ runner.temp }}/GEL_iDoctor_release/BUNDLETOOL_VALIDATE.txt
           if-no-files-found: warn
           retention-days: 30
       - name: Preserve verified signed candidate (no publication)

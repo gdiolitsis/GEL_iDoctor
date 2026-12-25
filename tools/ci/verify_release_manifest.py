@@ -3,8 +3,8 @@
 import sys
 import xml.etree.ElementTree as ET
 
-if len(sys.argv) != 4:
-    sys.exit("Usage: verify_release_manifest.py MANIFEST VERSION_CODE VERSION_NAME")
+if len(sys.argv) not in (4, 6):
+    sys.exit("Usage: verify_release_manifest.py MANIFEST VERSION_CODE VERSION_NAME [MIN_SDK TARGET_SDK]")
 
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 ORIENTATIONS = dict(zip(
@@ -26,6 +26,13 @@ assert app is not None, "Missing application"
 assert root.get("package") == "com.gel.iDoctor", "Wrong application"
 assert root.get(ANDROID + "versionCode") == sys.argv[2], "Wrong version code"
 assert root.get(ANDROID + "versionName") == sys.argv[3], "Wrong version name"
+if len(sys.argv) == 6:
+    sdks = root.findall("uses-sdk")
+    assert len(sdks) == 1, "Expected exactly one uses-sdk"
+    assert sdks[0].get(ANDROID + "minSdkVersion") == sys.argv[4], "Wrong min SDK"
+    assert sdks[0].get(ANDROID + "targetSdkVersion") == sys.argv[5], "Wrong target SDK"
+    print("PACKAGED_MANIFEST_SDK=PASS")
+
 scanner = [a for a in app.findall("activity") if a.get(ANDROID + "name") == "com.journeyapps.barcodescanner.CaptureActivity"]
 assert len(scanner) == 1, "Expected exactly one scanner activity"
 assert orientation(scanner[0].get(ANDROID + "screenOrientation")) == -1, "Scanner orientation still restricted"
