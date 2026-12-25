@@ -3,7 +3,7 @@ import unittest
 from unittest.mock import patch
 spec=importlib.util.spec_from_file_location('d',str(__import__('pathlib').Path(__file__).with_name('DEPLOY_PRIVACY_7_94.py')))
 d=importlib.util.module_from_spec(spec);spec.loader.exec_module(d)
-OLD=d.VERSION_PREFIX+'6bb999abcd'
+OLD=d.EXPECTED_LIVE_VERSION
 NEW=d.VERSION_PREFIX+'987654abcd'
 POLICY=b'New exact approved content'
 BASELINE=b'GEL iDoctor November 5, 2026'

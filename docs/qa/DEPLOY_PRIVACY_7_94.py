@@ -24,7 +24,7 @@ PUBLIC = 'https://gel-idoctor.web.app/privacy'
 POLICY = ('https://raw.githubusercontent.com/gdiolitsis/GEL_iDoctor/'
           'd68ebb1aeb5cb238ad44210a4e1712b43e2c7dfb/hosting/privacy/index.html')
 GIT_BLOB = 'dfebb342a7909b298f9401efd28190f62a5a6026'
-EXPECTED_LIVE_PREFIX = '6bb999'
+EXPECTED_LIVE_VERSION = 'sites/gel-idoctor/versions/bd4fba9c156bb999'
 PATH_CHOICES = ('/privacy/index.html', '/privacy.html', '/privacy')
 H = re.compile(r'^[a-f0-9]{64}$')
 VERSION_PREFIX = SITE + '/versions/'
@@ -121,7 +121,7 @@ def deploy(api, policy, live_bytes, apply):
     if live_bytes == policy:
         print('ALREADY_CURRENT: live privacy is exact approved policy. No changes.')
         return
-    require(old.split('/')[-1].startswith(EXPECTED_LIVE_PREFIX),
+    require(old == EXPECTED_LIVE_VERSION,
             'Live release changed since console review; stopped before writes.')
     require(b'GEL iDoctor' in live_bytes and b'November 5, 2026' in live_bytes,
             'Live privacy differs from reviewed baseline; stopped.')
