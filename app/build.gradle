@@ -29,11 +29,11 @@ android {
         minSdk = 26
         targetSdk = 36
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
-        // v6.2 closed-testing candidate (after Play v6.1 code 91).
-        // Confirm versionCode 92 is unused in Play Console before upload.
+        // v7.0 release candidate (after closed-testing v6.2 code 92).
+        // Confirm versionCode 93 is unused in Play Console before upload.
         // Version overrides remain available to CI.
-        versionCode = (project.findProperty('gelQaVersionCode') ?: '92').toString().toInteger()
-        versionName = (project.findProperty('gelQaVersionName') ?: '6.2').toString()
+        versionCode = (project.findProperty('gelQaVersionCode') ?: '93').toString().toInteger()
+        versionName = (project.findProperty('gelQaVersionName') ?: '7.0').toString()
 
 // ✅ SINGLE SOURCE OF ABI TRUTH
         ndk {
