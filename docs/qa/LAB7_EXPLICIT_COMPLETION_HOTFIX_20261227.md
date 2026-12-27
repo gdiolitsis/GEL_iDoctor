@@ -2,7 +2,7 @@
 
 Owner report on Play candidate 94 (7.0): rotation measurement automatically closed the rotation activity and opened proximity; the optional call action was already green, which looked like a rotation or proximity pass. A valid proximity FAR → NEAR → FAR sequence then immediately closed the proximity activity, returning to the labs list. The field log confirmed both sensors had been measured; it did not demonstrate a crash.
 
-## Hotfix candidate 95 / 7.0.1
+## Hotfix candidate 95 / 7.0
 - Explicit 1/2 rotation and 2/2 proximity titles, independent results.
 - Stable rotation evidence is retained on-screen with a named green success status and an explicit Continue to proximity button. No sensor callback can finish the activity.
 - Proximity records its own evidence, holds the result, stops listening and waits for explicit Finish Lab 7 (or Retest). No automatic exit.
@@ -16,6 +16,6 @@ Owner report on Play candidate 94 (7.0): rotation measurement automatically clos
 2. Tap Continue; check 2/2 title, optional call action yellow, proximity initially FAR or instructions to uncover. Cover the sensor, wait about one second, uncover; or move to the ear and away. Expected: FAR → NEAR → FAR and green proximity success, no automatic exit.
 3. Tap Finish Lab 7. Expected: independent rotation and proximity lines in logs, both successful only if both were verified. Repeat with rotation skipped and with proximity non-response/unavailable; no combined pass.
 4. Repeat on the phone that reproduced 94; verify optional manual call observation and negative verdict, retry, and cancellation; repeat on a physical Samsung/Redmi if available.
-5. Check signed release APK version 7.0.1 / code 95 and only then upload matching verified AAB.
+5. Check signed release APK version 7.0 / code 95 and only then upload matching verified AAB.
 
 Automated source-contract tests guard the explicit completion paths. A full JVM/build receipt and physical Android test are still required; none claimed by this document.

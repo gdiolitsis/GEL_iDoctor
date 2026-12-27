@@ -33,7 +33,7 @@ android {
         // Confirm versionCode 95 is unused in Play Console before upload.
         // Version overrides remain available to CI.
         versionCode = (project.findProperty('gelQaVersionCode') ?: '95').toString().toInteger()
-        versionName = (project.findProperty('gelQaVersionName') ?: '7.0.1').toString()
+        versionName = (project.findProperty('gelQaVersionName') ?: '7.0').toString()
 
 // ✅ SINGLE SOURCE OF ABI TRUTH
         ndk {
