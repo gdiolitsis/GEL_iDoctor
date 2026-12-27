@@ -10,6 +10,7 @@ import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -28,7 +29,11 @@ public class RotationCheckActivity extends GELAutoActivityHook
     private SensorManager sensorManager;
     private Sensor accelerometer;
     private boolean registered;
-    private TextView status;
+    private TextView status, instructions;
+    private Button noResponse, skip, continueButton, retryButton, cancelButton;
+    private boolean measured;
+    private boolean decisionOpen;
+    private boolean greek;
 
     // A sudden jolt is not a sustained portrait-to-landscape posture change.
     // Prefer the gravity sensor where Android exposes it; accelerometer is a fallback.
@@ -62,7 +67,17 @@ public class RotationCheckActivity extends GELAutoActivityHook
         root.setPadding(dp(20), dp(20), dp(20), dp(20));
         scroll.addView(root);
         final boolean gr = AppLang.isGreek(this);
-        TextView info = new TextView(this);
+        greek = gr;
+        measured = savedInstanceState != null && savedInstanceState.getBoolean("rotation_measured");
+        TextView title = new TextView(this);
+        title.setText(gr ? "LAB 7 — 1/2: Έλεγχος περιστροφής" : "LAB 7 — 1/2: Rotation check");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(20f);
+        title.setTypeface(null, Typeface.BOLD);
+        title.setGravity(Gravity.CENTER);
+        root.addView(title);
+        instructions = new TextView(this);
+        TextView info = instructions;
         info.setText(gr
                 ? "Κράτησε τη συσκευή όρθια και μετά γύρισέ την αργά στο πλάι.\n"
                   + "Η οθόνη είναι σκόπιμα κλειδωμένη σε κατακόρυφη προβολή (portrait) και δεν θα περιστραφεί. "
@@ -85,26 +100,40 @@ public class RotationCheckActivity extends GELAutoActivityHook
         status.setPadding(0, dp(8), 0, dp(12));
         root.addView(status);
 
-        addButton(root, gr ? "Ο ΑΙΣΘΗΤΗΡΑΣ ΔΕΝ ΑΠΟΚΡΙΝΕΤΑΙ" : "SENSOR DOES NOT RESPOND",
-                0xFFFFD700, () -> new AlertDialog.Builder(this)
-                        .setMessage(gr ? "Καταγραφή μη απόκρισης και συνέχεια στην εγγύτητα; "
-                                + "Δεν αποδεικνύεται βλάβη αισθητήρα."
-                                : "Record no response and continue to proximity? "
-                                + "This does not prove a sensor fault.")
+        noResponse = addButton(root, gr ? "Ο ΑΙΣΘΗΤΗΡΑΣ ΠΕΡΙΣΤΡΟΦΗΣ ΔΕΝ ΑΠΟΚΡΙΝΕΤΑΙ" : "ROTATION SENSOR DOES NOT RESPOND",
+                0xFFFFD700, () -> {
+                    decisionOpen = true;
+                    AlertDialog dialog = new AlertDialog.Builder(this)
+                        .setMessage(gr ? "Καταγραφή μη απόκρισης περιστροφής και συνέχεια στην εγγύτητα; Δεν αποδεικνύεται βλάβη αισθητήρα."
+                                : "Record rotation non-response and continue to proximity? This does not prove a sensor fault.")
                         .setPositiveButton(gr ? "ΚΑΤΑΓΡΑΦΗ" : "RECORD", (d, w) ->
-                                finishWith(registered ? Lab7CheckEvidence.NO_RESPONSE
-                                        : Lab7CheckEvidence.NOT_AVAILABLE))
-                        .setNegativeButton(gr ? "ΕΠΑΝΕΛΕΓΧΟΣ" : "RETRY", null).show());
-        // A deliberate skip remains distinct from a reported non-response.
-        addButton(root, gr ? "ΠΑΡΑΛΕΙΨΗ — ΣΥΝΕΧΕΙΑ ΜΕ ΕΓΓΥΤΗΤΑ"
-                : "SKIP — CONTINUE WITH PROXIMITY", 0xFFFFD700,
+                                finishWith(registered ? Lab7CheckEvidence.NO_RESPONSE : Lab7CheckEvidence.NOT_AVAILABLE))
+                        .setNegativeButton(gr ? "ΕΠΑΝΕΛΕΓΧΟΣ" : "RETRY", null).create();
+                    dialog.setOnDismissListener(d -> {
+                        decisionOpen = false;
+                        if (!isFinishing() && !isDestroyed() && !measured) startMeasurement();
+                    });
+                    dialog.show();
+                });
+        skip = addButton(root, gr ? "ΠΑΡΑΛΕΙΨΗ ΠΕΡΙΣΤΡΟΦΗΣ — ΣΥΝΕΧΕΙΑ ΜΕ ΕΓΓΥΤΗΤΑ"
+                : "SKIP ROTATION — CONTINUE WITH PROXIMITY", 0xFFFFD700,
                 () -> finishWith(RESULT_FIRST_USER));
-        addButton(root, gr ? "ΤΕΛΟΣ ΤΕΣΤ" : "END TEST", 0xFFE60000,
+        continueButton = addButton(root, gr ? "ΣΥΝΕΧΕΙΑ ΣΤΟΝ ΕΛΕΓΧΟ ΕΓΓΥΤΗΤΑΣ"
+                : "CONTINUE TO PROXIMITY TEST", 0xFF39FF14, () -> {
+                    if (measured) finishWith(RESULT_OK);
+                });
+        retryButton = addButton(root, gr ? "ΕΠΑΝΕΛΕΓΧΟΣ ΠΕΡΙΣΤΡΟΦΗΣ"
+                : "RETEST ROTATION", 0xFFFFD700, () -> {
+                    measured = false;
+                    startMeasurement();
+                });
+        cancelButton = addButton(root, gr ? "ΔΙΑΚΟΠΗ ΤΕΣΤ" : "CANCEL TEST", 0xFFE60000,
                 () -> finishWith(RESULT_CANCELED));
+        updateActions();
         setContentView(scroll);
     }
 
-    private void addButton(LinearLayout root, String text, int color, Runnable action) {
+    private Button addButton(LinearLayout root, String text, int color, Runnable action) {
         Button b = new GelButton(this);
         b.setText(text);
         b.setAllCaps(false);
@@ -120,6 +149,7 @@ public class RotationCheckActivity extends GELAutoActivityHook
         lp.bottomMargin = dp(8);
         root.addView(b, lp);
         b.setOnClickListener(v -> action.run());
+        return b;
     }
 
     private void finishWith(int result) {
@@ -131,6 +161,39 @@ public class RotationCheckActivity extends GELAutoActivityHook
     @Override
     protected void onResume() {
         super.onResume();
+        if (measured) showSuccess();
+        else startMeasurement();
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        state.putBoolean("rotation_measured", measured);
+        super.onSaveInstanceState(state);
+    }
+
+    private void updateActions() {
+        instructions.setVisibility(measured ? View.GONE : View.VISIBLE);
+        noResponse.setVisibility(measured ? View.GONE : View.VISIBLE);
+        skip.setVisibility(measured ? View.GONE : View.VISIBLE);
+        continueButton.setVisibility(measured ? View.VISIBLE : View.GONE);
+        retryButton.setVisibility(measured ? View.VISIBLE : View.GONE);
+        cancelButton.setVisibility(measured ? View.GONE : View.VISIBLE);
+    }
+
+    private void showSuccess() {
+        measured = true;
+        registered = false;
+        if (sensorManager != null) sensorManager.unregisterListener(this);
+        status.setTextColor(0xFF39FF14);
+        status.setText(greek
+                ? "ΕΠΙΤΥΧΙΑ — Ο αισθητήρας περιστροφής ανταποκρίθηκε. Καταγράφηκε σταθερή αλλαγή από όρθια σε πλαγιαστή θέση.\n\nΠάτησε ΣΥΝΕΧΕΙΑ για τον ανεξάρτητο έλεγχο εγγύτητας."
+                : "PASS — Rotation sensor responded. A stable upright-to-sideways posture change was measured.\n\nTap CONTINUE for the independent proximity test.");
+        updateActions();
+    }
+
+    private void startMeasurement() {
+        if (sensorManager != null) sensorManager.unregisterListener(this);
+        status.setTextColor(Color.WHITE);
+        updateActions();
         portraitConfirmed = false;
         portraitSamples = 0;
         landscapeSamples = 0;
@@ -160,7 +223,7 @@ public class RotationCheckActivity extends GELAutoActivityHook
 
     @Override
     public void onSensorChanged(SensorEvent event) {
-        if (!registered || event == null || event.values == null || event.values.length < 3
+        if (!registered || measured || decisionOpen || event == null || event.values == null || event.values.length < 3
                 || event.sensor != accelerometer || isFinishing()) return;
         float x = event.values[0];
         float y = event.values[1];
@@ -183,7 +246,7 @@ public class RotationCheckActivity extends GELAutoActivityHook
         }
         landscapeSamples = landscape ? landscapeSamples + 1 : 0;
         if (landscapeSamples >= STABLE_SAMPLES) {
-            finishWith(RESULT_OK);
+            showSuccess();
         }
     }
 

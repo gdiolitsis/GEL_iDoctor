@@ -23,7 +23,7 @@ public class ProximityCheckActivity extends GELAutoActivityHook implements Senso
     private SensorManager sensorManager;
     private Sensor proximity;
     private Lab7CheckEvidence.ProximitySequence sequence;
-    private TextView status;
+    private TextView status, instructions;
     private Button noResponse;
     private Button callTest;
     private Button callWorks;
@@ -32,12 +32,17 @@ public class ProximityCheckActivity extends GELAutoActivityHook implements Senso
     private boolean greek;
     private boolean registered;
     private boolean manualMode;
+    private boolean decisionOpen;
+    private AlertDialog activeDecision;
+    private int pendingResult = Lab7CheckEvidence.PENDING;
+    private Button complete, retryOutcome, cancel;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         greek = AppLang.isGreek(this);
         manualMode = state != null && state.getBoolean("manual_proximity_mode");
+        if (state != null) pendingResult = state.getInt("proximity_pending_result", Lab7CheckEvidence.PENDING);
         sensorManager = (SensorManager) getSystemService(SENSOR_SERVICE);
         if (sensorManager != null) proximity = sensorManager.getDefaultSensor(Sensor.TYPE_PROXIMITY);
 
@@ -48,10 +53,10 @@ public class ProximityCheckActivity extends GELAutoActivityHook implements Senso
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(20), dp(20), dp(20), dp(20));
         scroll.addView(root);
-        TextView title = label(root, greek ? "LAB 7 — Αισθητήρας εγγύτητας"
-                : "LAB 7 — Proximity sensor", 20);
+        TextView title = label(root, greek ? "LAB 7 — 2/2: Αισθητήρας εγγύτητας"
+                : "LAB 7 — 2/2: Proximity sensor", 20);
         title.setTypeface(null, Typeface.BOLD);
-        label(root, greek
+        instructions = label(root, greek
                 ? "Κράτησε τη συσκευή όρθια. Άφησε ελεύθερη την περιοχή του ακουστικού, "
                   + "κάλυψέ την για 1 δευτερόλεπτο και απομάκρυνε το χέρι.\n\n"
                   + "Αν δεν καταγραφεί αλλαγή, πλησίασε τη συσκευή στο αυτί όπως σε κλήση "
@@ -63,22 +68,30 @@ public class ProximityCheckActivity extends GELAutoActivityHook implements Senso
                   + "and move it away again. Some virtual sensors respond differently "
                   + "from physical sensors.", 16);
         status = label(root, "", 16);
-        noResponse = button(root, greek ? "Ο ΑΙΣΘΗΤΗΡΑΣ ΔΕΝ ΑΠΟΚΡΙΝΕΤΑΙ"
+        noResponse = button(root, greek ? "Ο ΑΙΣΘΗΤΗΡΑΣ ΕΓΓΥΤΗΤΑΣ ΔΕΝ ΑΠΟΚΡΙΝΕΤΑΙ"
                 : "SENSOR DOES NOT RESPOND", 0xFFFFD700, this::reportNoResponse);
         callTest = button(root, greek ? "ΠΡΟΑΙΡΕΤΙΚΗ ΔΟΚΙΜΗ ΜΕ ΚΛΗΣΗ"
-                : "OPTIONAL CALL TEST", 0xFF39FF14, this::beginCallTest);
+                : "OPTIONAL CALL TEST", 0xFFFFD700, this::beginCallTest);
         callWorks = button(root, greek ? "Η ΟΘΟΝΗ ΣΒΗΝΕΙ ΚΑΙ ΑΝΑΒΕΙ ΣΩΣΤΑ"
-                : "SCREEN TURNS OFF AND ON CORRECTLY", 0xFF39FF14,
+                : "SCREEN TURNS OFF AND ON CORRECTLY", 0xFFFFD700,
                 () -> confirmCallResult(true));
         callFails = button(root, greek ? "ΔΕΝ ΛΕΙΤΟΥΡΓΕΙ ΣΤΗΝ ΚΛΗΣΗ"
                 : "DOES NOT WORK DURING CALL", 0xFFFFD700,
                 () -> confirmCallResult(false));
         retry = button(root, greek ? "ΕΠΙΣΤΡΟΦΗ ΣΤΗΝ ΑΥΤΟΜΑΤΗ ΔΟΚΙΜΗ"
-                : "RETURN TO AUTOMATIC TEST", 0xFF39FF14, () -> {
+                : "RETURN TO AUTOMATIC TEST", 0xFFFFD700, () -> {
                     manualMode = false;
                     startAutomatic();
                 });
-        button(root, greek ? "ΤΕΛΟΣ ΤΕΣΤ" : "END TEST", 0xFFE60000,
+        complete = button(root, greek ? "ΟΛΟΚΛΗΡΩΣΗ LAB 7" : "FINISH LAB 7", 0xFF39FF14,
+                () -> { if (pendingResult != Lab7CheckEvidence.PENDING) finishWith(pendingResult); });
+        retryOutcome = button(root, greek ? "ΕΠΑΝΕΛΕΓΧΟΣ ΕΓΓΥΤΗΤΑΣ" : "RETEST PROXIMITY",
+                0xFFFFD700, () -> {
+                    pendingResult = Lab7CheckEvidence.PENDING;
+                    manualMode = false;
+                    startAutomatic();
+                });
+        cancel = button(root, greek ? "ΔΙΑΚΟΠΗ ΤΕΣΤ" : "CANCEL TEST", 0xFFE60000,
                 () -> finishWith(RESULT_CANCELED));
         setContentView(scroll);
         updateActions();
@@ -86,7 +99,8 @@ public class ProximityCheckActivity extends GELAutoActivityHook implements Senso
 
     @Override protected void onResume() {
         super.onResume();
-        if (manualMode) showManualInstructions();
+        if (pendingResult != Lab7CheckEvidence.PENDING) showOutcome(pendingResult);
+        else if (manualMode) showManualInstructions();
         else startAutomatic();
     }
 
@@ -97,11 +111,13 @@ public class ProximityCheckActivity extends GELAutoActivityHook implements Senso
 
     @Override protected void onSaveInstanceState(Bundle state) {
         state.putBoolean("manual_proximity_mode", manualMode);
+        state.putInt("proximity_pending_result", pendingResult);
         super.onSaveInstanceState(state);
     }
 
     private void startAutomatic() {
         stopAutomatic();
+        status.setTextColor(Color.WHITE);
         sequence = new Lab7CheckEvidence.ProximitySequence();
         if (sensorManager != null && proximity != null) {
             try {
@@ -123,10 +139,10 @@ public class ProximityCheckActivity extends GELAutoActivityHook implements Senso
     }
 
     @Override public void onSensorChanged(SensorEvent event) {
-        if (!registered || manualMode || isFinishing() || event == null || event.sensor != proximity
+        if (!registered || manualMode || decisionOpen || pendingResult != Lab7CheckEvidence.PENDING || isFinishing() || event == null || event.sensor != proximity
                 || event.values == null || event.values.length == 0) return;
         if (sequence.observe(event.values[0], proximity.getMaximumRange(), event.timestamp)) {
-            finishWith(RESULT_OK);
+            showOutcome(RESULT_OK);
             return;
         }
         if (!sequence.hasReading()) return;
@@ -144,7 +160,8 @@ public class ProximityCheckActivity extends GELAutoActivityHook implements Senso
 
     private void reportNoResponse() {
         // Reporting is independent of whether the sensor API delivered any event.
-        new AlertDialog.Builder(this)
+        decisionOpen = true;
+        AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle(greek ? "Καταγραφή μη απόκρισης" : "Record no response")
                 .setMessage(greek
                         ? "Δεν καταγράφηκε απόκριση στη δοκιμή; Αυτό δεν αποδεικνύει βλάβη. "
@@ -152,15 +169,25 @@ public class ProximityCheckActivity extends GELAutoActivityHook implements Senso
                         : "No response during the test? This does not prove a fault. "
                           + "You can try a real phone call first.")
                 .setPositiveButton(greek ? "ΚΑΤΑΓΡΑΦΗ" : "RECORD", (d, w) ->
-                        finishWith(!registered ? Lab7CheckEvidence.NOT_AVAILABLE
+                        showOutcome(!registered ? Lab7CheckEvidence.NOT_AVAILABLE
                                 : Lab7CheckEvidence.NO_RESPONSE))
                 .setNeutralButton(greek ? "ΔΟΚΙΜΗ ΚΛΗΣΗΣ" : "CALL TEST", (d, w) -> beginCallTest())
                 .setNegativeButton(greek ? "ΕΠΑΝΕΛΕΓΧΟΣ" : "RETRY", (d, w) -> startAutomatic())
-                .show();
+                .create();
+        activeDecision = dialog;
+        dialog.setOnDismissListener(d -> {
+            if (activeDecision == dialog) {
+                activeDecision = null;
+                decisionOpen = false;
+                if (!isFinishing() && !isDestroyed() && !manualMode && pendingResult == Lab7CheckEvidence.PENDING) startAutomatic();
+            }
+        });
+        dialog.show();
     }
 
     private void beginCallTest() {
-        new AlertDialog.Builder(this)
+        decisionOpen = true;
+        AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle(greek ? "Χειροκίνητη επιβεβαίωση" : "Manual confirmation")
                 .setMessage(greek
                         ? "Πραγματοποίησε κανονική κλήση σε γνωστό αριθμό, χωρίς ανοικτή ακρόαση "
@@ -182,7 +209,16 @@ public class ProximityCheckActivity extends GELAutoActivityHook implements Senso
                                 : "Open your phone app manually or return to automatic testing.");
                     }
                 })
-                .setNegativeButton(greek ? "ΑΚΥΡΩΣΗ" : "CANCEL", null).show();
+                .setNegativeButton(greek ? "ΑΚΥΡΩΣΗ" : "CANCEL", null).create();
+        activeDecision = dialog;
+        dialog.setOnDismissListener(d -> {
+            if (activeDecision == dialog) {
+                activeDecision = null;
+                decisionOpen = false;
+                if (!isFinishing() && !isDestroyed() && !manualMode && pendingResult == Lab7CheckEvidence.PENDING) startAutomatic();
+            }
+        });
+        dialog.show();
     }
 
     private void showManualInstructions() {
@@ -202,17 +238,54 @@ public class ProximityCheckActivity extends GELAutoActivityHook implements Senso
                         : "Confirm that you made a call without speakerphone or Bluetooth "
                           + "and checked both screen states.")
                 .setPositiveButton(greek ? "ΕΠΙΒΕΒΑΙΩΝΩ" : "CONFIRM", (d, w) ->
-                        finishWith(success ? Lab7CheckEvidence.MANUAL_CONFIRMED
+                        showOutcome(success ? Lab7CheckEvidence.MANUAL_CONFIRMED
                                 : Lab7CheckEvidence.MANUAL_FAILED))
                 .setNegativeButton(greek ? "ΑΚΥΡΩΣΗ" : "CANCEL", null).show();
     }
 
+    private void showOutcome(int result) {
+        pendingResult = result;
+        stopAutomatic();
+        boolean verified = Lab7CheckEvidence.proximityVerified(result);
+        status.setTextColor(verified ? 0xFF39FF14 : 0xFFFFD700);
+        if (result == RESULT_OK) {
+            status.setText(greek
+                    ? "ΕΠΙΤΥΧΙΑ — Ο αισθητήρας εγγύτητας ανταποκρίθηκε. Καταγράφηκε ΜΑΚΡΙΑ → ΚΟΝΤΑ → ΜΑΚΡΙΑ. Δεν ελέγχθηκε η οθόνη σε πραγματική κλήση."
+                    : "PASS — Proximity sensor responded. FAR → NEAR → FAR measured. In-call screen behavior was not tested.");
+        } else if (result == Lab7CheckEvidence.MANUAL_CONFIRMED) {
+            status.setText(greek ? "ΕΠΙΤΥΧΙΑ — Επιβεβαιώθηκε από τον χρήστη σε πραγματική κλήση."
+                    : "PASS — User-confirmed behavior during a real call.");
+        } else if (result == Lab7CheckEvidence.MANUAL_FAILED) {
+            status.setText(greek ? "Απαιτείται επανέλεγχος — δηλώθηκε μη λειτουργία σε κλήση."
+                    : "Recheck required — user reported failure during a call.");
+        } else {
+            status.setText(result == Lab7CheckEvidence.NOT_AVAILABLE
+                    ? (greek ? "Δεν είναι διαθέσιμη αυτόματη μέτρηση μέσω Android." : "Automatic Android measurement unavailable.")
+                    : (greek ? "Δεν καταγράφηκε απόκριση εγγύτητας — δεν αποδεικνύεται βλάβη." : "No proximity response recorded — not proof of a fault."));
+        }
+        // Keep the result visible. Only an explicit user action returns to labs.
+        updateActions();
+    }
+
     private void updateActions() {
-        noResponse.setVisibility(manualMode ? View.GONE : View.VISIBLE);
-        callTest.setVisibility(manualMode ? View.GONE : View.VISIBLE);
-        callWorks.setVisibility(manualMode ? View.VISIBLE : View.GONE);
-        callFails.setVisibility(manualMode ? View.VISIBLE : View.GONE);
-        retry.setVisibility(manualMode ? View.VISIBLE : View.GONE);
+        boolean done = pendingResult != Lab7CheckEvidence.PENDING;
+        instructions.setVisibility(done || manualMode ? View.GONE : View.VISIBLE);
+        noResponse.setVisibility(!done && !manualMode ? View.VISIBLE : View.GONE);
+        callTest.setVisibility(!done && !manualMode ? View.VISIBLE : View.GONE);
+        callWorks.setVisibility(!done && manualMode ? View.VISIBLE : View.GONE);
+        callFails.setVisibility(!done && manualMode ? View.VISIBLE : View.GONE);
+        retry.setVisibility(!done && manualMode ? View.VISIBLE : View.GONE);
+        complete.setVisibility(done ? View.VISIBLE : View.GONE);
+        retryOutcome.setVisibility(done ? View.VISIBLE : View.GONE);
+        cancel.setVisibility(done ? View.GONE : View.VISIBLE);
+        if (done) {
+            boolean verified = Lab7CheckEvidence.proximityVerified(pendingResult);
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(verified ? 0xFF39FF14 : 0xFFFFD700);
+            bg.setCornerRadius(dp(14));
+            bg.setStroke(dp(2), 0xFFFFD700);
+            complete.setBackground(bg);
+        }
     }
 
     private void finishWith(int result) {
