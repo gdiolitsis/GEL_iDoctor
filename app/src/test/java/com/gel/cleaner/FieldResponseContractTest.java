@@ -30,6 +30,28 @@ public final class FieldResponseContractTest {
         assertTrue(rotation.contains("RESULT_FIRST_USER"));
     }
 
+    @Test public void measuredSuccessStaysOnItsOwnScreenUntilExplicitAction() throws Exception {
+        String rotation = source("RotationCheckActivity.java");
+        String rotationCallback = rotation.substring(rotation.indexOf("public void onSensorChanged"),
+                rotation.indexOf("public void onAccuracyChanged"));
+        assertTrue(rotationCallback.contains("showSuccess();"));
+        assertFalse(rotationCallback.contains("finishWith("));
+        assertTrue(rotation.contains("if (measured) finishWith(RESULT_OK)"));
+        assertTrue(rotation.contains("rotation_measured"));
+        assertTrue(rotation.contains("1/2: Rotation check"));
+        String proximity = source("ProximityCheckActivity.java");
+        String proximityCallback = proximity.substring(proximity.indexOf("public void onSensorChanged"),
+                proximity.indexOf("public void onAccuracyChanged"));
+        assertTrue(proximityCallback.contains("showOutcome(RESULT_OK);"));
+        assertFalse(proximityCallback.contains("finishWith("));
+        assertTrue(proximity.contains("if (pendingResult != Lab7CheckEvidence.PENDING) finishWith(pendingResult)"));
+        assertTrue(proximity.contains("proximity_pending_result"));
+        assertTrue(proximity.contains("2/2: Proximity sensor"));
+        assertTrue(proximity.contains("OPTIONAL CALL TEST\", 0xFFFFD700"));
+        assertTrue(proximity.contains("stopAutomatic();"));
+        assertFalse(Lab7CheckEvidence.proximityVerified(Lab7CheckEvidence.PENDING));
+    }
+
     @Test public void responseIsReportedWithoutFalseCertificationSuccess() throws Exception {
         String manual = source("ManualTestsActivity.java");
         assertTrue(manual.contains("remove(\"lab27_required_wall_7\")"));

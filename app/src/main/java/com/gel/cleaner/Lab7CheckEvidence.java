@@ -3,6 +3,7 @@ package com.gel.cleaner;
 /** Independent outcomes; never turn cancellation or absent API data into a PASS. */
 final class Lab7CheckEvidence {
     // Activity.RESULT_FIRST_USER is 1 (already used for deliberate rotation skip).
+    static final int PENDING = Integer.MIN_VALUE;
     static final int NO_RESPONSE = 2;
     static final int MANUAL_CONFIRMED = 3;
     static final int MANUAL_FAILED = 4;
