@@ -64,14 +64,7 @@ jobs:
           import re, sys, zipfile
           for archive in sys.argv[1:]:
               with zipfile.ZipFile(archive) as z:
-                  entries = [i for i in z.infolist() if re.search(r'(?:^|/)classes[0-9]*\.dex      - name: Preserve verification logs only (no signing or Play upload)
-        uses: actions/upload-artifact@v6
-        with:
-          name: release-packaging-preflight-evidence
-          path: ${{ runner.temp }}/gel-release-preflight/
-          if-no-files-found: error
-          retention-days: 30
-, i.filename)]
+                  entries = [i for i in z.infolist() if re.fullmatch(r'(?:.*/)?classes[0-9]*\.dex', i.filename)]
                   assert entries, archive + ": missing DEX"
                   for i in entries:
                       print(f"{archive}: {i.filename}: {i.file_size} bytes (uncompressed)")
