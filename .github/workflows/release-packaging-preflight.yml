@@ -60,10 +60,89 @@ jobs:
           grep -F "package: name='com.gel.iDoctor'" "$RUNNER_TEMP/gel-release-preflight/apk-badging.txt"
           sha256sum "$apk" "$aab" > "$RUNNER_TEMP/gel-release-preflight/sha256sums.txt"
           git rev-parse HEAD > "$RUNNER_TEMP/gel-release-preflight/source-commit.txt"
+          python3 - "$apk" "$aab" <<'PY' | tee "$RUNNER_TEMP/gel-release-preflight/dex-size.txt"
+          import re, sys, zipfile
+          for archive in sys.argv[1:]:
+              with zipfile.ZipFile(archive) as z:
+                  entries = [i for i in z.infolist() if re.search(r'(?:^|/)classes[0-9]*\.dex      - name: Preserve verification logs only (no signing or Play upload)
+        uses: actions/upload-artifact@v6
+        with:
+          name: release-packaging-preflight-evidence
+          path: ${{ runner.temp }}/gel-release-preflight/
+          if-no-files-found: error
+          retention-days: 30
+, i.filename)]
+                  assert entries, archive + ": missing DEX"
+                  for i in entries:
+                      print(f"{archive}: {i.filename}: {i.file_size} bytes (uncompressed)")
+                  total = sum(i.file_size for i in entries)
+                  print(f"{archive}: DEX_TOTAL_BYTES={total} ({total/1e6:.3f} MB; {total/2**20:.3f} MiB)")
+                  print(f"EXCEEDS_10_DECIMAL_MB={total > 10_000_000}")
+          PY
       - name: Preserve verification logs only (no signing or Play upload)
         uses: actions/upload-artifact@v6
         with:
           name: release-packaging-preflight-evidence
           path: ${{ runner.temp }}/gel-release-preflight/
           if-no-files-found: error
+          retention-days: 30
+
+  verify-report-bitmap-device:
+    if: github.event_name == 'pull_request' && github.event.pull_request.number == 236
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+      - name: Build exact-source debug instrumentation APKs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358' 'platform-tools' 'emulator' 'system-images;android-36;google_apis;x86_64'
+          bash tools/webrtc/fetch_promoted_webrtc.sh --production-only
+          ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --console=plain
+      - name: Measure bitmap allocations and compare rendered PDF and preview on Android 36
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/report-bitmap-device"
+          mkdir -p "$out"
+          sudo chmod 666 /dev/kvm
+          export ANDROID_USER_HOME="$RUNNER_TEMP/report-bitmap-android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd --name report-bitmap-qa --package 'system-images;android-36;google_apis;x86_64' --force
+          "$ANDROID_HOME/emulator/emulator" -avd report-bitmap-qa -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -feature -Vulkan -memory 3072 > "$out/emulator.log" 2>&1 &
+          trap 'adb emu kill || true' EXIT
+          timeout 120 adb wait-for-device
+          booted=false
+          for attempt in $(seq 1 120); do
+            if [ "$(timeout 5 adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then booted=true; break; fi
+            sleep 2
+          done
+          test "$booted" = true
+          adb shell input keyevent 82
+          adb install -t app/build/outputs/apk/debug/app-debug.apk
+          adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          adb logcat -c
+          adb shell am instrument -w -r -e class com.gel.cleaner.ReportBitmapDeviceTest com.gel.iDoctor.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrumentation.txt"
+          adb logcat -d -s ReportBitmapQA:I | tee "$out/bitmap-measurements.txt"
+          grep -F 'OK (2 tests)' "$out/instrumentation.txt"
+          grep -F 'PDF_BITMAP_BYTES' "$out/bitmap-measurements.txt"
+          grep -F 'bundled_pdf pixel_MAE=' "$out/bitmap-measurements.txt"
+      - name: Preserve device evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: report-bitmap-device-evidence
+          path: ${{ runner.temp }}/report-bitmap-device/
+          if-no-files-found: warn
           retention-days: 30
