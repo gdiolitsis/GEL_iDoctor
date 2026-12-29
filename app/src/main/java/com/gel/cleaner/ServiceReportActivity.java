@@ -10,7 +10,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -179,7 +178,6 @@ public class ServiceReportActivity extends GELAutoActivityHook {
             return;
         }
 
-        gelLogo = BitmapFactory.decodeResource(getResources(), R.drawable.gel_logo);
 
         billingManager = new GelBillingManager(this, new GelBillingManager.Listener() {
             @Override public void onBillingReady() {}
@@ -1064,8 +1062,21 @@ public class ServiceReportActivity extends GELAutoActivityHook {
         }
 
         try {
-            proLogoPreview.setImageURI(Uri.parse(savedUri));
-        } catch (Throwable t) {
+            // Keep at least 2x the visible preview resolution, not the full
+            // camera-size original. Use the screen width before layout completes.
+            int width = proLogoPreview.getWidth();
+            if (width <= 0) width = getResources().getDisplayMetrics().widthPixels;
+            int height = proLogoPreview.getHeight();
+            if (height <= 0) height = dp(120);
+            android.graphics.drawable.Drawable preview = ReportBitmapLoader.preview(
+                    getContentResolver(), getResources(), Uri.parse(savedUri),
+                    Math.max(1, width) * 2, Math.max(1, height) * 2);
+            if (preview != null) {
+                proLogoPreview.setImageDrawable(preview);
+            } else {
+                proLogoPreview.setImageResource(R.drawable.gel_logo);
+            }
+        } catch (Exception t) {
             proLogoPreview.setImageResource(R.drawable.gel_logo);
         }
     }
@@ -1266,13 +1277,19 @@ public class ServiceReportActivity extends GELAutoActivityHook {
         String savedUri = proProfilePrefs().getString(KEY_LOGO_URI, null);
 
         if (savedUri != null && !savedUri.trim().isEmpty()) {
-            try (java.io.InputStream in =
-                         getContentResolver().openInputStream(Uri.parse(savedUri))) {
-                Bitmap b = BitmapFactory.decodeStream(in);
+            try {
+                Bitmap b = ReportBitmapLoader.reportUri(getContentResolver(), Uri.parse(savedUri));
                 if (b != null) return b;
-            } catch (Throwable ignore) {}
+            } catch (Exception ignore) {}
         }
 
+        return getGelLogoBitmap();
+    }
+
+    private Bitmap getGelLogoBitmap() {
+        if (gelLogo == null) {
+            gelLogo = ReportBitmapLoader.reportResource(getResources(), R.drawable.gel_logo);
+        }
         return gelLogo;
     }
 
@@ -2444,7 +2461,7 @@ private static Integer pdfValuePrintColor(String screenColor) {
             y += 8;
 
         } else {
-            if (gelLogo != null) {
+            if (getGelLogoBitmap() != null) {
                 Bitmap scaled = Bitmap.createScaledBitmap(gelLogo, 58, 58, true);
                 c.drawBitmap(scaled, x, y, null);
             }
@@ -2537,7 +2554,7 @@ private static Integer pdfValuePrintColor(String screenColor) {
                 y += 8;
 
             } else {
-                if (gelLogo != null) {
+                if (getGelLogoBitmap() != null) {
                     Bitmap scaled = Bitmap.createScaledBitmap(gelLogo, 58, 58, true);
                     c.drawBitmap(scaled, x, y, null);
                 }
