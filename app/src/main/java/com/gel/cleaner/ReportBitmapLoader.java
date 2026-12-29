@@ -43,16 +43,22 @@ final class ReportBitmapLoader {
         return sampleSize(width, height, requestedWidth, requestedHeight);
     }
 
+    /**
+     * The bundled mark has fine gold lettering. Subsampling before the final
+     * filter changed the rendered PDF on the device quality gate. Keep the
+     * original decode and exact original 58x58 filtering, but retain only the
+     * tiny final bitmap, allocated lazily on the first PDF export.
+     */
     static Bitmap reportResource(Resources resources, int resourceId) {
-        BitmapFactory.Options bounds = new BitmapFactory.Options();
-        bounds.inJustDecodeBounds = true;
-        bounds.inScaled = false;
-        BitmapFactory.decodeResource(resources, resourceId, bounds);
-        BitmapFactory.Options options = new BitmapFactory.Options();
-        options.inScaled = false;
-        options.inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight,
-                PDF_LOGO_PIXELS, PDF_LOGO_PIXELS);
-        return BitmapFactory.decodeResource(resources, resourceId, options);
+        Bitmap original = BitmapFactory.decodeResource(resources, resourceId);
+        if (original == null) return null;
+        Bitmap result = null;
+        try {
+            result = Bitmap.createScaledBitmap(original, 58, 58, true);
+            return result;
+        } finally {
+            if (result != original) original.recycle();
+        }
     }
 
     static Bitmap reportUri(ContentResolver resolver, Uri uri) throws IOException {
