@@ -2469,8 +2469,8 @@ private void setupCertificationAccess() {
     if (b instanceof TextView) {
         ((TextView) b).setText(
                 gr
-                        ? "ΠΛΗΡΗΣ ΠΡΟΣΒΑΣΗ GEL PRO • 4,99€/μήνα\n(Κυρίως για επαγγελματίες)"
-                        : "GEL PRO — FULL ACCESS • €4.99/month\n(Mainly for professionals)"
+                        ? "ΠΛΗΡΗΣ ΠΡΟΣΒΑΣΗ GEL PRO • Δες τις προσφορές\n(Κυρίως για επαγγελματίες)"
+                        : "GEL PRO — FULL ACCESS • See offers\n(Mainly for professionals)"
         );
     }
 

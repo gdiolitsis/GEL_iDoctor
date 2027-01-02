@@ -39,16 +39,65 @@ public final class GelProPurchaseDialog {
             activity.startActivity(new android.content.Intent(activity, GelProAccountActivity.class)
                     .putExtra(GelProAccountActivity.EXTRA_TRIAL, true));
         });
-        GelButton prepaid = button(activity, box, gr ? "1 μήνας — 4,99€ · Χωρίς αυτόματη ανανέωση" : "1 month — €4.99 · No auto-renewal");
-        GelButton monthly = button(activity, box, gr ? "4,99€/μήνα · Με αυτόματη ανανέωση" : "€4.99/month · Auto-renewing");
-        prepaid.setOnClickListener(v -> { if (billing != null) { dialog.dismiss(); billing.launchGelProPlan(activity, true); } });
-        monthly.setOnClickListener(v -> { if (billing != null) { dialog.dismiss(); billing.launchGelProPlan(activity, false); } });
+        // Only advertise live, account-eligible Play pricing. The one-hour app trial remains separate.
+        TextView status = new TextView(activity);
+        status.setTextColor(Color.WHITE);
+        status.setText(gr ? "Έλεγχος διαθέσιμων προσφορών Google Play…" : "Checking available Google Play offers…");
+        box.addView(status);
+        GelButton monthly = button(activity, box, gr ? "Μηνιαία συνδρομή" : "Monthly subscription");
+        GelButton prepaid = button(activity, box, gr ? "Προπληρωμένος μήνας" : "Prepaid month");
+        monthly.setVisibility(android.view.View.GONE);
+        prepaid.setVisibility(android.view.View.GONE);
+        GelButton retry = button(activity, box, gr ? "Επανάληψη ελέγχου" : "Retry");
+        retry.setVisibility(android.view.View.GONE);
+        Runnable load = () -> {
+            monthly.setVisibility(android.view.View.GONE);
+            prepaid.setVisibility(android.view.View.GONE);
+            retry.setVisibility(android.view.View.GONE);
+            status.setVisibility(android.view.View.VISIBLE);
+            status.setText(gr ? "Έλεγχος διαθέσιμων προσφορών Google Play…" : "Checking available Google Play offers…");
+            if (billing == null) {
+                status.setText(gr ? "Το Google Play δεν είναι διαθέσιμο." : "Google Play is unavailable.");
+                return;
+            }
+            billing.queryGelProChoices(activity, choices -> {
+                if (!dialog.isShowing() || activity.isFinishing() || activity.isDestroyed()) return;
+                GelBillingManager.GelProChoice welcome = GelBillingManager.uniqueChoice(choices, GelProOfferTerms.Kind.WELCOME);
+                GelBillingManager.GelProChoice normal = GelBillingManager.uniqueChoice(choices, GelProOfferTerms.Kind.MONTHLY);
+                GelBillingManager.GelProChoice oneMonth = GelBillingManager.uniqueChoice(choices, GelProOfferTerms.Kind.PREPAID);
+                GelBillingManager.GelProChoice recurring = welcome != null ? welcome : normal;
+                if (recurring != null) {
+                    String price = recurring.quote.price;
+                    monthly.setText(welcome != null
+                            ? (gr ? "30 ημέρες δωρεάν · μετά " + price + "/μήνα, αυτόματη ανανέωση"
+                                  : "30 days free · then " + price + "/month, auto-renewing")
+                            : (gr ? price + "/μήνα · Αυτόματη ανανέωση" : price + "/month · Auto-renewing"));
+                    monthly.setOnClickListener(v -> { dialog.dismiss(); billing.launchGelProChoice(activity, recurring.quote); });
+                    monthly.setVisibility(android.view.View.VISIBLE);
+                }
+                if (oneMonth != null) {
+                    prepaid.setText(gr ? "1 μήνας — " + oneMonth.quote.price + " · Χωρίς αυτόματη ανανέωση"
+                            : "1 month — " + oneMonth.quote.price + " · No auto-renewal");
+                    prepaid.setOnClickListener(v -> { dialog.dismiss(); billing.launchGelProChoice(activity, oneMonth.quote); });
+                    prepaid.setVisibility(android.view.View.VISIBLE);
+                }
+                if (welcome != null) {
+                    status.setText(gr ? "Ακύρωσε από τις Συνδρομές του Google Play πριν λήξουν οι 30 ημέρες για να μη χρεωθείς. Απαιτείται έγκυρος τρόπος πληρωμής."
+                         : "Cancel in Google Play Subscriptions before the 30 days end to avoid charges. A valid payment method is required.");
+                } else if (recurring == null && oneMonth == null) {
+                    status.setText(gr ? "Δεν βρέθηκαν διαθέσιμες επιλογές συνδρομής. Δοκίμασε ξανά."
+                            : "No available subscription options. Please retry.");
+                    retry.setVisibility(android.view.View.VISIBLE);
+                } else status.setVisibility(android.view.View.GONE);
+            });
+        };
+        retry.setOnClickListener(v -> load.run());
         button(activity, box, gr ? "Όχι τώρα" : "Not now").setOnClickListener(v -> {
             if (onCancelled != null) onCancelled.run();
             dialog.dismiss();
         });
         dialog.setOnCancelListener(d -> { if (onCancelled != null) onCancelled.run(); });
-        dialog.show(); GelButtonLayout.fitDialog(dialog);
+        dialog.show(); GelButtonLayout.fitDialog(dialog); load.run();
     }
     private static GelButton button(Activity activity, LinearLayout box, String label) {
         GelButton button = new GelButton(activity); button.setText(label); button.setAllCaps(false);

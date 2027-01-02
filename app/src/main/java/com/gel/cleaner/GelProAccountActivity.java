@@ -74,7 +74,7 @@ public final class GelProAccountActivity extends GELAutoActivityHook {
         if (trialActivation) {
             action(box, gr ? "Έναρξη δωρεάν δοκιμής — 60 λεπτά" : "Start free trial — 60 minutes", this::startTrial);
         } else if (accessChoices) {
-            action(box, gr ? "Ενεργοποίηση GEL PRO — 4,99€" : "Activate GEL PRO — €4.99",
+            action(box, gr ? "GEL PRO — Δες διαθέσιμες προσφορές" : "GEL PRO — See available offers",
                     () -> billing.launchGelProPurchase(this));
             action(box, gr ? "Ενεργοποίηση δωρεάν FULL ACCESS — Gift" : "Activate free FULL ACCESS — Gift", () -> {
                 giftActivation = true;
