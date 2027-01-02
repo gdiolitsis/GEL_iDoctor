@@ -48,3 +48,24 @@ python3 tools/ci/full_ui_audit.py "$out" "$language"
 if [ "${AUDIT_APPLE_MODE:-0}" = 1 ]; then
   python3 tools/ci/apple_ui_audit.py "$out" "$language"
 fi
+
+# Capture separately after successful QA on the same disposable API36 emulator.
+# Reset *only* its installed test app; no account, purchase or hardware measurement.
+# Screenshot failure is observable in its own artifact and cannot change QA criteria.
+if [ "$api" = 36 ]; then
+  (
+    mkdir -p "$out/store-screens" &&
+    adb shell svc wifi disable &&
+    adb shell svc data disable &&
+    adb shell am force-stop com.gel.iDoctor &&
+    adb shell pm clear com.gel.iDoctor | tr -d '\r' | grep -Fx Success &&
+    adb shell wm size 1080x1920 &&
+    adb shell wm density 440 &&
+    adb shell settings put system accelerometer_rotation 0 &&
+    adb shell settings put system user_rotation 0 &&
+    AUDIT_SCOPE=store_screens python3 tools/ci/full_ui_audit.py "$out/store-screens" "$language"
+  ) || {
+    echo "::warning::Store screenshot capture incomplete; see store-screens/capture-incomplete.txt"
+    printf '%s\n' "Capture incomplete. Do not publish without four verified distinct native screenshots." > "$out/store-screens/capture-incomplete.txt"
+  }
+fi

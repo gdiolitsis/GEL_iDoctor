@@ -55,9 +55,9 @@ public final class GelBillingManager implements PurchasesUpdatedListener {
     // Consumable one-time product:
     // Product ID: gel_single_report
     // ============================================================
-    public static final String PRODUCT_GEL_PRO_MONTHLY = "gel_pro_monthly";
-    public static final String GEL_PRO_BASE_PLAN_ID = "monthly";
-    public static final String GEL_PRO_PREPAID_PLAN_ID = "prepaid-monthly";
+    public static final String PRODUCT_GEL_PRO_MONTHLY = GelProOfferTerms.PRODUCT;
+    public static final String GEL_PRO_BASE_PLAN_ID = GelProOfferTerms.MONTHLY;
+    public static final String GEL_PRO_PREPAID_PLAN_ID = GelProOfferTerms.PREPAID;
     public static final String PRODUCT_CUSTOM_REPORTS = "gel_custom_reports";
     public static final String PRODUCT_SINGLE_REPORT = "gel_single_report";
 
@@ -84,9 +84,6 @@ public final class GelBillingManager implements PurchasesUpdatedListener {
     private final Context appContext;
     private final Listener listener;
     private final BillingClient billingClient;
-
-    @Nullable
-    private ProductDetails gelProDetails;
 
     @Nullable
     private ProductDetails customReportsDetails;
@@ -302,60 +299,8 @@ public final class GelBillingManager implements PurchasesUpdatedListener {
     // QUERY GOOGLE PLAY PRODUCTS
     // ============================================================
     public void queryProducts() {
-        queryGelProProduct();
         queryCustomReportsProduct();
         querySingleReportProduct();
-    }
-
-    private void queryGelProProduct() {
-
-        if (!billingClient.isReady()) {
-            return;
-        }
-
-        QueryProductDetailsParams.Product product =
-                QueryProductDetailsParams.Product
-                        .newBuilder()
-                        .setProductId(PRODUCT_GEL_PRO_MONTHLY)
-                        .setProductType(BillingClient.ProductType.SUBS)
-                        .build();
-
-        QueryProductDetailsParams params =
-                QueryProductDetailsParams
-                        .newBuilder()
-                        .setProductList(
-                                Collections.singletonList(product)
-                        )
-                        .build();
-
-        billingClient.queryProductDetailsAsync(
-                params,
-                (
-                        @NonNull BillingResult billingResult,
-                        @NonNull QueryProductDetailsResult result
-                ) -> {
-
-                    if (billingResult.getResponseCode()
-                            != BillingClient.BillingResponseCode.OK) {
-
-                        gelProDetails = null;
-
-                        listener.onBillingError(
-                                "GEL PRO product query failed: "
-                                        + billingResult.getDebugMessage()
-                        );
-                        return;
-                    }
-
-                    List<ProductDetails> products =
-                            result.getProductDetailsList();
-
-                    gelProDetails =
-                            products.isEmpty()
-                                    ? null
-                                    : products.get(0);
-                }
-        );
     }
 
     private void queryCustomReportsProduct() {
@@ -441,93 +386,96 @@ public final class GelBillingManager implements PurchasesUpdatedListener {
                 });
     }
 
+    // Fresh Play catalogue for each purchase dialog; never infer eligibility from sign-in or local state.
+    static final class GelProChoice {
+        final GelProOfferTerms.Quote quote;
+        private final ProductDetails details;
+        private final ProductDetails.SubscriptionOfferDetails offer;
+        private GelProChoice(GelProOfferTerms.Quote quote, ProductDetails details,
+                             ProductDetails.SubscriptionOfferDetails offer) {
+            this.quote = quote; this.details = details; this.offer = offer;
+        }
+    }
+
+    interface GelProChoicesCallback {
+        void done(List<GelProChoice> choices);
+    }
+
+    void queryGelProChoices(@NonNull Activity activity, @NonNull GelProChoicesCallback callback) {
+        if (!billingClient.isReady()) {
+            activity.runOnUiThread(() -> callback.done(Collections.emptyList()));
+            return;
+        }
+        QueryProductDetailsParams.Product product = QueryProductDetailsParams.Product.newBuilder()
+                .setProductId(PRODUCT_GEL_PRO_MONTHLY)
+                .setProductType(BillingClient.ProductType.SUBS).build();
+        QueryProductDetailsParams params = QueryProductDetailsParams.newBuilder()
+                .setProductList(Collections.singletonList(product)).build();
+        billingClient.queryProductDetailsAsync(params, (result, detailsResult) -> {
+            List<GelProChoice> choices = new java.util.ArrayList<>();
+            if (result.getResponseCode() == BillingClient.BillingResponseCode.OK) {
+                for (ProductDetails details : detailsResult.getProductDetailsList()) {
+                    if (!PRODUCT_GEL_PRO_MONTHLY.equals(details.getProductId())) continue;
+                    List<ProductDetails.SubscriptionOfferDetails> offers = details.getSubscriptionOfferDetails();
+                    if (offers == null) continue;
+                    for (ProductDetails.SubscriptionOfferDetails offer : offers) {
+                        if (offer == null) continue;
+                        List<GelProOfferTerms.Phase> phases = new java.util.ArrayList<>();
+                        for (ProductDetails.PricingPhase phase : offer.getPricingPhases().getPricingPhaseList()) {
+                            phases.add(new GelProOfferTerms.Phase(phase.getBillingPeriod(), phase.getFormattedPrice(),
+                                    phase.getPriceCurrencyCode(), phase.getPriceAmountMicros(),
+                                    phase.getRecurrenceMode(), phase.getBillingCycleCount()));
+                        }
+                        GelProOfferTerms.Quote quote = GelProOfferTerms.quote(details.getProductId(),
+                                offer.getBasePlanId(), offer.getOfferId(), offer.getOfferToken(), phases);
+                        if (quote != null) choices.add(new GelProChoice(quote, details, offer));
+                    }
+                }
+            }
+            activity.runOnUiThread(() -> callback.done(choices));
+        });
+    }
+
+    static GelProChoice uniqueChoice(List<GelProChoice> choices, GelProOfferTerms.Kind kind) {
+        GelProChoice selected = null;
+        for (GelProChoice choice : choices) {
+            if (choice.quote.kind != kind) continue;
+            if (selected != null) return null;  // Ambiguous catalogue: do not choose a token.
+            selected = choice;
+        }
+        return selected;
+    }
+
+    void launchGelProChoice(@NonNull Activity activity, @NonNull GelProOfferTerms.Quote shown) {
+        // Refresh eligibility and price again on click. Never silently substitute the paid base plan.
+        queryGelProChoices(activity, choices -> {
+            if (activity.isFinishing() || activity.isDestroyed()) return;
+            GelProChoice current = uniqueChoice(choices, shown.kind);
+            if (current == null || !shown.sameAs(current.quote)) {
+                listener.onBillingError(AppLang.isGreek(activity)
+                        ? "Η προσφορά ή η τιμή του Google Play δεν είναι πλέον διαθέσιμη. Άνοιξε ξανά το PRO για τις τρέχουσες επιλογές."
+                        : "The Google Play offer or price is no longer available. Reopen PRO for current options.");
+                return;
+            }
+            if (!billingClient.isReady()) {
+                listener.onBillingError(AppLang.isGreek(activity) ? "Το Google Play δεν είναι έτοιμο." : "Google Play is not ready.");
+                return;
+            }
+            BillingFlowParams.ProductDetailsParams productParams = BillingFlowParams.ProductDetailsParams.newBuilder()
+                    .setProductDetails(current.details).setOfferToken(current.offer.getOfferToken()).build();
+            BillingResult result = billingClient.launchBillingFlow(activity, BillingFlowParams.newBuilder()
+                    .setProductDetailsParamsList(Collections.singletonList(productParams)).build());
+            if (result.getResponseCode() != BillingClient.BillingResponseCode.OK) {
+                listener.onBillingError("Could not open GEL PRO purchase: " + result.getDebugMessage());
+            }
+        });
+    }
+
     // ============================================================
     // GEL PRO PURCHASE
     // ============================================================
     public void launchGelProPurchase(@NonNull Activity activity) {
         GelProPurchaseDialog.show(activity, this);
-    }
-
-    public void launchGelProPlan(@NonNull Activity activity, boolean prepaid) {
-        final String basePlan = prepaid ? GEL_PRO_PREPAID_PLAN_ID : GEL_PRO_BASE_PLAN_ID;
-        if (!billingClient.isReady()) {
-            listener.onBillingError(
-                    "Google Play Billing is not ready."
-            );
-            return;
-        }
-
-        if (gelProDetails == null) {
-            queryGelProProduct();
-
-            listener.onBillingError(
-                    "GEL PRO is not available yet. Try again in a moment."
-            );
-            return;
-        }
-
-        List<ProductDetails.SubscriptionOfferDetails> offers =
-                gelProDetails.getSubscriptionOfferDetails();
-
-        if (offers == null || offers.isEmpty()) {
-            listener.onBillingError(
-                    "Google Play returned no eligible GEL PRO subscription plan."
-            );
-            return;
-        }
-
-        ProductDetails.SubscriptionOfferDetails selectedOffer = null;
-
-        // 1) Prefer our exact monthly base plan.
-        for (ProductDetails.SubscriptionOfferDetails offer : offers) {
-            if (basePlan.equals(offer.getBasePlanId())
-                    && offer.getOfferId() == null) {
-
-                selectedOffer = offer;
-                break;
-            }
-        }
-
-        if (selectedOffer == null) {
-            listener.onBillingError(
-                    "No standard GEL PRO base plan is eligible for this account."
-            );
-            return;
-        }
-
-        BillingFlowParams.ProductDetailsParams productParams =
-                BillingFlowParams.ProductDetailsParams
-                        .newBuilder()
-                        .setProductDetails(gelProDetails)
-                        .setOfferToken(
-                                selectedOffer.getOfferToken()
-                        )
-                        .build();
-
-        BillingFlowParams flowParams =
-                BillingFlowParams
-                        .newBuilder()
-                        .setProductDetailsParamsList(
-                                Collections.singletonList(
-                                        productParams
-                                )
-                        )
-                        .build();
-
-        BillingResult result =
-                billingClient.launchBillingFlow(
-                        activity,
-                        flowParams
-                );
-
-        if (result.getResponseCode()
-                != BillingClient.BillingResponseCode.OK) {
-
-            listener.onBillingError(
-                    "Could not open GEL PRO purchase: "
-                            + result.getDebugMessage()
-            );
-        }
     }
 
     // ============================================================

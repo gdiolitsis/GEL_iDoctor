@@ -518,8 +518,8 @@ public class ServiceReportActivity extends GELAutoActivityHook {
 
         TextView msg = new TextView(this);
         msg.setText(!proActive
-                ? (gr ? "Η εξαγωγή απαιτεί ενεργό GEL PRO. Επιλέξτε έναν μήνα με ή χωρίς αυτόματη ανανέωση, με 4,99€. Οι αναφορές με λογότυπο GEL περιλαμβάνονται. Η εξατομίκευση αγοράζεται χωριστά μετά την ενεργοποίηση PRO."
-                      : "Export requires active GEL PRO. Choose one month with or without auto-renewal for €4.99. Reports with the GEL logo are included. Personalisation is purchased separately after PRO activation.")
+                ? (gr ? "Η εξαγωγή απαιτεί ενεργό GEL PRO. Δείτε τις τρέχουσες επιλογές και προσφορές του Google Play. Οι αναφορές με λογότυπο GEL περιλαμβάνονται. Η εξατομίκευση αγοράζεται χωριστά μετά την ενεργοποίηση PRO."
+                      : "Export requires active GEL PRO. See the current Google Play plans and eligible offers. Reports with the GEL logo are included. Personalisation is purchased separately after PRO activation.")
                 : (gr ? "Οι αναφορές με λογότυπο GEL περιλαμβάνονται στο ενεργό PRO. Η εξατομίκευση περιλαμβάνεται στο Gift FULL ACCESS και στο Tester PRO. Η επανεξαγωγή της ίδιας αναφοράς δεν καταναλώνει επιπλέον credit."
                       : "Reports with the GEL logo are included in active PRO. Personalisation is included with Gift FULL ACCESS and Tester PRO. Re-exporting the same report uses no additional credit."));
         msg.setTextColor(0xFF00FF9C);
@@ -529,7 +529,7 @@ public class ServiceReportActivity extends GELAutoActivityHook {
 
         final AlertDialog dialog = builder.create();
         if (!proActive) {
-            Button activate = gelButton(this, gr ? "Ενεργοποίηση GEL PRO — 4,99€" : "Activate GEL PRO — €4.99", 0xFF0F8A3B);
+            Button activate = gelButton(this, gr ? "GEL PRO — Δες διαθέσιμες προσφορές" : "GEL PRO — See available offers", 0xFF0F8A3B);
             root.addView(activate);
             activate.setOnClickListener(v -> {
                 dialog.dismiss();

@@ -154,6 +154,69 @@ def outcome(folder):
         return "COMPLETION_TEXT_OBSERVED_NOT_HARDWARE_VERIFIED"
     return "UI_OPENED_REQUIRES_INTERACTION_OR_REVIEW"
 
+
+def store_screens():
+    """Capture genuine release UI only; never run labs, purchase, or claim QA."""
+    import hashlib
+    evidence = []
+    def capture(name, required):
+        t = tree()
+        if find_visible(t, required) is None:
+            raise RuntimeError("Expected visible screen missing: " + name)
+        nodes = [n for n in t.iter("node") if visible(n)]
+        if not any(n.get("package") == PKG for n in nodes):
+            raise RuntimeError("Not the signed app: " + name)
+        if any(n.get("package") not in (PKG, "com.android.systemui", "", None) for n in nodes):
+            raise RuntimeError("Unexpected external UI: " + name)
+        if any("@" in n.get("text", "") for n in nodes):
+            raise RuntimeError("Possible personal data: " + name)
+        png = adb("exec-out", "screencap", "-p", binary=True)
+        if png[:8] != b"\x89PNG\r\n\x1a\n" or png[12:16] != b"IHDR":
+            raise RuntimeError("Invalid native screenshot")
+        width, height, depth, colour = struct.unpack(">IIBB", png[16:26])
+        if (width, height) != (1080, 1920) or depth != 8 or colour not in (2, 6):
+            raise RuntimeError("Unexpected capture format: " + name)
+        digest = hashlib.sha256(png).hexdigest()
+        if any(item["sha256"] == digest for item in evidence):
+            raise RuntimeError("Duplicate screenshot: " + name)
+        (out / (name + ".png")).write_bytes(png)
+        evidence.append({"screen": name, "language": lang, "width": width,
+                         "height": height, "png_color_type": colour,
+                         "sha256": digest, "source_commit": os.environ.get("GITHUB_SHA", ""),
+                         "source": "native adb screencap; no resize or graphic alteration"})
+        (out / "screens.json").write_text(json.dumps(evidence, indent=2))
+    def require(predicate, scrolls=0):
+        n = find(predicate, scrolls)
+        if n is None:
+            raise RuntimeError("Required screenshot control not found")
+        return n
+
+    select_language()
+    home()
+    require(rid("btnDiagnostics"), 12)
+    capture("01-android-tools", rid("btnDiagnostics"))
+    manual()
+    section = textmatch(manual_section_pattern(1, 5))
+    require(section, 16)
+    capture("02-manual-labs", section)
+    tap(require(section))
+    lab_one = textmatch(r"^(?:🔒\s*)?(?:PRO\s*)?1\.")
+    require(lab_one, 12)
+    capture("03-hardware-lab-menu", lab_one)
+    manual()
+    section = textmatch(manual_section_pattern(14, 17))
+    tap(require(section, 16))
+    lab_fourteen = textmatch(r"^(?:🔒\s*)?(?:PRO\s*)?14\.")
+    require(lab_fourteen, 12)
+    capture("04-battery-charging-lab-menu", lab_fourteen)
+    print("STORE_SCREENS_CAPTURED=" + str(len(evidence)), flush=True)
+
+if mode == "store_screens":
+    # Separate evidence from QA. No normal audit acceptance criteria are changed.
+    store_screens()
+    sys.exit(0)
+
+
 try:
     adb("logcat","-b","all","-c")
     adb("shell","settings","put","system","accelerometer_rotation","0")
